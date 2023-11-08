@@ -19,7 +19,7 @@ namespace Application.Migrations
 
             modelBuilder.Entity("Application.Models.Session", b =>
                 {
-                    b.Property<int?>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
@@ -47,13 +47,10 @@ namespace Application.Migrations
 
             modelBuilder.Entity("Application.Models.Tab", b =>
                 {
-                    b.Property<int?>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
-
-                    b.Property<int?>("Tab")
-                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Title")
                         .HasColumnType("TEXT")
@@ -63,16 +60,20 @@ namespace Application.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("url");
 
+                    b.Property<int>("WindowId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("window_id");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Tab");
+                    b.HasIndex("WindowId");
 
                     b.ToTable("Tabs");
                 });
 
             modelBuilder.Entity("Application.Models.Window", b =>
                 {
-                    b.Property<int?>("Id")
+                    b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
@@ -81,17 +82,18 @@ namespace Application.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_incognito");
 
+                    b.Property<int>("SessionId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("session_id");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("title");
 
-                    b.Property<int?>("Window")
-                        .HasColumnType("INTEGER");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("Window");
+                    b.HasIndex("SessionId");
 
                     b.ToTable("Windows");
                 });
@@ -100,14 +102,18 @@ namespace Application.Migrations
                 {
                     b.HasOne("Application.Models.Window", null)
                         .WithMany("Tabs")
-                        .HasForeignKey("Tab");
+                        .HasForeignKey("WindowId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Application.Models.Window", b =>
                 {
                     b.HasOne("Application.Models.Session", null)
                         .WithMany("Windows")
-                        .HasForeignKey("Window");
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Application.Models.Session", b =>
