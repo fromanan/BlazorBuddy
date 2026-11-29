@@ -12,6 +12,8 @@ Use a .NET 10 or newer SDK and PowerShell. From the repository root, pick a buil
 
 Open the browser's extensions page, enable developer mode, and **Load unpacked** from the package directory. Use the toolbar action to open BlazorBuddy, then select **Refresh browser tabs**. The app runs fully inside the extension, and stores the library in IndexedDB and automatic recovery snapshots in Chromium extension storage. Open the extension's options to configure snapshot history.
 
+In **Current Session**, use **Focus** or **Close** on a captured tab. **Save and close window tabs** saves the captured window as a collection before closing its captured tabs. If a tab changes after capture, refresh before closing it. With **Original windows**, the extension restores saved bounds, window state, pins, active tabs, and tab groups where Chrome supports them. Use **Deleted collections** to recover saved collections you deleted. The trash is stored in the library and survives a browser restart.
+
 Move an existing library to the extension using **Back up** and **Restore backup**. The server app keeps its SQLite library and applies its database migrations at startup.
 
 ## Transfer a Session Buddy library

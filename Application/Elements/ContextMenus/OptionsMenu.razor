@@ -52,7 +52,7 @@
     private async Task OnDeleteSession()
     {
         var id = SessionService.SelectedSessionId;
-        if (id > 0 && await JS.InvokeAsync<bool>("confirm", "Delete this saved entry?"))
+        if (id > 0 && await JS.InvokeAsync<bool>("confirm", IsPrevious ? "Delete this history entry?" : "Move this collection to Deleted collections?"))
             await SessionService.DeleteSession(id);
     }
     

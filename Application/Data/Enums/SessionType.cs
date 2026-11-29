@@ -6,5 +6,6 @@ public enum SessionType
     Previous,
     Saved,
     Updated,
-    DeletedHistory
+    DeletedHistory,
+    DeletedCollection
 }

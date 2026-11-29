@@ -226,6 +226,16 @@ public class SessionService : ISessionService
         SessionsUpdated();
     }
 
+    public async Task RecoverCollectionAsync(int sessionId)
+    {
+        var recovered = await _databaseService.RecoverCollectionAsync(sessionId);
+        if (recovered is null || recovered.SessionType != SessionType.Saved || Exists(recovered.Id))
+            return;
+        RegisterSession(recovered);
+        UpdateSelection(recovered.Id);
+        SessionsUpdated();
+    }
+
     public Task UnifyWindows(int sessionId) => EditSessionAsync(sessionId, session =>
     {
         if (session.Windows.Count < 2 || session.Windows.Any(window => window.IsIncognito != session.Windows[0].IsIncognito))
@@ -397,6 +407,8 @@ public class SessionService : ISessionService
             .Select(window => new Window
             {
                 Id = window.Id,
+                BrowserId = window.BrowserId,
+                BackupMetadata = window.BackupMetadata,
                 Title = window.Title,
                 IsIncognito = window.IsIncognito,
                 IsCurrentWindow = window.IsCurrentWindow,

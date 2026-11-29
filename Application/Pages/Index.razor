@@ -8,10 +8,43 @@
 
 <PageTitle>Blazor Buddy</PageTitle>
 
+<button type="button" @onclick="ToggleTrashAsync">@(_showTrash ? "Hide deleted collections" : "Deleted collections")</button>
+@if (_showTrash)
+{
+    <section aria-label="Deleted collections">
+        @if (_deleted.Count == 0)
+        {
+            <p>No deleted collections.</p>
+        }
+        @foreach (var entry in _deleted)
+        {
+            <div @key="entry.Id">
+                <span>@(entry.Title ?? Session.DEFAULT_NAME)</span>
+                <button type="button" @onclick="() => RecoverAsync(entry.Id)">Recover collection</button>
+            </div>
+        }
+    </section>
+}
+
 @SessionService.RenderSelectedSession()
 
 @code
 {
+    private bool _showTrash;
+    private List<Session> _deleted = new();
+
+    private async Task ToggleTrashAsync()
+    {
+        _showTrash = !_showTrash;
+        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+    }
+
+    private async Task RecoverAsync(int id)
+    {
+        await SessionService.RecoverCollectionAsync(id);
+        _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+    }
+
     #region Overrides
 
     protected override void OnInitialized()
@@ -29,7 +62,11 @@
 
     #region Private Methods
 
-    private async void UpdateView() => await InvokeAsync(StateHasChanged);
+    private async void UpdateView() => await InvokeAsync(async () =>
+    {
+        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+        StateHasChanged();
+    });
 
     #endregion
 }

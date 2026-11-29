@@ -54,7 +54,7 @@ public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService
 
     public async Task<List<Session>> GetSessionsAsync() =>
         (await ReadAsync()).Sessions.Where(session => session.SessionType is not
-            (SessionType.Current or SessionType.DeletedHistory)).OrderBy(session => session.Id).ToList();
+            (SessionType.Current or SessionType.DeletedHistory or SessionType.DeletedCollection)).OrderBy(session => session.Id).ToList();
 
     public Task MergeHistoryAsync(List<Session> snapshots, int? maxSnapshots = null, int? maxAgeDays = null) =>
         ChangeAsync(state =>
@@ -96,9 +96,21 @@ public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService
             session.Windows.Clear();
             session.SessionType = SessionType.DeletedHistory;
         }
-        else if (session is not null)
+        else if (session?.SessionType is SessionType.Saved or SessionType.Updated)
+            session.SessionType = SessionType.DeletedCollection;
+        else if (session?.SessionType == SessionType.Previous)
             state.Sessions.Remove(session);
         return true;
+    });
+
+    public async Task<List<Session>> GetDeletedCollectionsAsync() => (await ReadAsync()).Sessions
+        .Where(session => session.SessionType == SessionType.DeletedCollection).ToList();
+
+    public Task<Session?> RecoverCollectionAsync(int id) => ChangeAsync(state =>
+    {
+        var session = state.Sessions.Find(item => item.Id == id && item.SessionType == SessionType.DeletedCollection);
+        if (session is not null) session.SessionType = SessionType.Saved;
+        return session;
     });
 
     private static void Add(LibraryState state, Session session)

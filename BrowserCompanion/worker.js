@@ -36,15 +36,26 @@ function webUrl(value) {
 
 async function capture(sender) {
     const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
+    const groups = chrome.tabGroups ? await chrome.tabGroups.query({}) : [];
     return windows
         .filter(window => window.incognito === sender.tab.incognito)
         .map((window, index) => ({
             title: `Window ${index + 1}`,
+            browserId: window.id,
+            backupMetadata: JSON.stringify({
+                left: window.left, top: window.top, width: window.width, height: window.height,
+                state: window.state, focused: window.focused,
+                tabGroups: groups.filter(group => group.windowId === window.id)
+                    .map(({ id, title, color, collapsed }) => ({ id, title, color, collapsed }))
+            }),
             isIncognito: window.incognito,
             isCurrentWindow: window.id === sender.tab.windowId,
             tabs: (window.tabs ?? [])
-                .filter(tab => tab.id !== sender.tab.id && tab.url)
-                .map(tab => ({ title: tab.title || tab.url, url: tab.url, isPinned: tab.pinned }))
+                .filter(tab => tab.id !== sender.tab.id && (tab.pendingUrl || tab.url))
+                .map(tab => ({
+                    browserId: tab.id, title: tab.title || tab.url, url: tab.pendingUrl || tab.url, isPinned: tab.pinned,
+                    backupMetadata: JSON.stringify({ active: tab.active, groupId: tab.groupId })
+                }))
         }))
         .filter(window => window.tabs.length);
 }
@@ -108,12 +119,16 @@ async function scheduleHistory() {
 function recordHistory() {
     return serialHistory(async () => {
         const windows = (await capture({ tab: { incognito: false } }))
-            .map(window => ({ ...window, tabs: window.tabs.filter(tab => webUrl(tab.url) && !isLocal(tab.url)) }))
+            .map(({ browserId, ...window }) => ({
+                ...window,
+                tabs: window.tabs.filter(tab => webUrl(tab.url) && !isLocal(tab.url))
+                    .map(({ browserId, ...tab }) => tab)
+            }))
             .filter(window => window.tabs.length);
         const { history = [], historySettings = defaultRetention } = await chrome.storage.local.get(["history", "historySettings"]);
         const prior = history[0];
         // Ignore title changes to avoid filling the timeline when a page updates its title.
-        const shape = entries => JSON.stringify(entries.map(window => window.tabs.map(tab => [tab.url, tab.isPinned])));
+        const shape = entries => JSON.stringify(entries.map(window => window.tabs.map(tab => [tab.url, tab.isPinned, tab.backupMetadata])));
         let newest = history;
         if (windows.length && (!prior || shape(prior.windows) !== shape(windows) ||
             Date.parse(prior.created) < Date.now() - historySettings.maxAgeDays * 86400000)) {
@@ -139,6 +154,69 @@ chrome.runtime.onInstalled.addListener(() => scheduleHistory().catch(reportHisto
 chrome.alarms.onAlarm.addListener(alarm => {
     if (alarm.name === historyAlarm) recordHistory().catch(reportHistoryError);
 });
+
+async function control(message, sender) {
+    const { action, windowId, tabs } = message;
+    if (!["focus", "close"].includes(action) || !Number.isInteger(windowId) ||
+        !Array.isArray(tabs) || !tabs.length || tabs.some(tab => !Number.isInteger(tab?.id) || tab.id === sender.tab.id))
+        throw new Error("Refresh the current browser session before controlling its tabs.");
+
+    async function validateCurrentTabs() {
+        const window = await chrome.windows.get(windowId, { populate: true });
+        if (window.incognito !== sender.tab.incognito)
+            throw new Error("The window's privacy mode does not match.");
+        if (tabs.some(expected => !window.tabs.some(tab => tab.id === expected.id &&
+            (tab.pendingUrl || tab.url) === expected.url)))
+            throw new Error("The selected tabs changed. Refresh browser tabs and try again.");
+    }
+
+    await validateCurrentTabs();
+
+    if (action === "focus") {
+        await chrome.tabs.update(tabs[0].id, { active: true });
+        await chrome.windows.update(windowId, { focused: true });
+    } else {
+        if (!sender.tab.incognito) await recordHistory();
+        await validateCurrentTabs();
+        await chrome.tabs.remove([...new Set(tabs.map(tab => tab.id))]);
+    }
+    return true;
+}
+
+function windowBounds(metadata) {
+    const bounds = {};
+    for (const key of ["left", "top", "width", "height"]) {
+        const value = metadata?.[key];
+        if (Number.isInteger(value) && Math.abs(value) < 100000 &&
+            (!["width", "height"].includes(key) || value > 0))
+            bounds[key] = value;
+    }
+    return bounds;
+}
+
+async function recreateGroups(windowId, target, openedTabs) {
+    if (!chrome.tabGroups || target.isIncognito) return;
+    const groups = new Map();
+    target.tabs.forEach((tab, index) => {
+        const id = tab.metadata?.groupId;
+        if (Number.isInteger(id) && id >= 0 && openedTabs[index] && !tab.isPinned) {
+            if (!groups.has(id)) groups.set(id, []);
+            groups.get(id).push(openedTabs[index].id);
+        }
+    });
+    for (const [id, tabIds] of groups) {
+        const groupId = await chrome.tabs.group({ tabIds, createProperties: { windowId } });
+        const saved = Array.isArray(target.metadata?.tabGroups)
+            ? target.metadata.tabGroups.find(group => group?.id === id) : null;
+        if (!saved) continue;
+        const settings = {};
+        if (typeof saved.title === "string") settings.title = saved.title;
+        if (["grey", "blue", "red", "yellow", "green", "pink", "purple", "cyan", "orange"].includes(saved.color))
+            settings.color = saved.color;
+        if (typeof saved.collapsed === "boolean") settings.collapsed = saved.collapsed;
+        if (Object.keys(settings).length) await chrome.tabGroups.update(groupId, settings);
+    }
+}
 
 async function restore(message, sender) {
     const { destination, windows } = message;
@@ -168,21 +246,34 @@ async function restore(message, sender) {
             }
         } else {
             const targets = destination === "one" ? [{ tabs, isIncognito: privateWindows }] : windows;
+            let focusedWindowId;
             for (const target of targets) {
                 if (!target.tabs.length) continue;
                 const created = await chrome.windows.create({
-                    url: target.tabs.map(tab => tab.url), incognito: target.isIncognito
+                    url: target.tabs.map(tab => tab.url), incognito: target.isIncognito,
+                    ...(destination === "original" ? windowBounds(target.metadata) : {})
                 });
                 opened += target.tabs.length;
+                const openedTabs = (await chrome.tabs.query({ windowId: created.id }))
+                    .sort((first, second) => first.index - second.index);
                 if (target.tabs.some(tab => tab.isPinned)) {
-                    const openedTabs = (await chrome.tabs.query({ windowId: created.id }))
-                        .sort((first, second) => first.index - second.index);
                     for (const [index, tab] of target.tabs.entries()) {
                         if (tab.isPinned && openedTabs[index])
                             await chrome.tabs.update(openedTabs[index].id, { pinned: true });
                     }
                 }
+                if (destination === "original") {
+                    await recreateGroups(created.id, target, openedTabs);
+                    const active = target.tabs.findIndex(tab => tab.metadata?.active === true);
+                    if (active >= 0 && openedTabs[active])
+                        await chrome.tabs.update(openedTabs[active].id, { active: true });
+                    const state = target.metadata?.state;
+                    if (["maximized", "minimized", "fullscreen"].includes(state))
+                        await chrome.windows.update(created.id, { state });
+                    if (target.metadata?.focused && state !== "minimized") focusedWindowId = created.id;
+                }
             }
+            if (focusedWindowId !== undefined) await chrome.windows.update(focusedWindowId, { focused: true });
         }
     } catch {
         throw new Error(`The browser stopped the restore after opening ${opened} of ${tabs.length} links.`);
@@ -200,6 +291,9 @@ async function dispatchBrowserCommand(message, sender) {
             return { snapshots: retainHistory(history, historySettings), ...historySettings };
         }
         case "restore": return restore(message, sender);
+        case "control":
+            if (!standalone) throw new Error("Live tab controls require the standalone extension.");
+            return control(message, sender);
         default: throw new Error("The companion command is unsupported.");
     }
 }

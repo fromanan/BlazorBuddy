@@ -16,6 +16,9 @@ public class Window : IEntity<Window>
     [Column("sort_position")]
     public int SortPosition { get; set; }
 
+    [NotMapped]
+    public int? BrowserId { get; set; }
+
     [Column("backup_metadata")]
     public string? BackupMetadata { get; set; }
 
@@ -53,6 +56,7 @@ public class Window : IEntity<Window>
     // Copy Constructor
     public Window(Window other)
     {
+        BackupMetadata = other.BackupMetadata;
         Id = -1; //< Do not copy the id, this will cause database conflicts
         Title = other.Title is "Current Window" ? "Window" : other.Title;
         IsIncognito = other.IsIncognito;

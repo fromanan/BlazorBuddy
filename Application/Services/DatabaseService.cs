@@ -104,7 +104,7 @@ public class DatabaseService : IDatabaseService
         await _migration.Value;
         await using var context = await _factory.CreateDbContextAsync();
         return await context.Sessions.AsNoTracking()
-            .Where(session => session.SessionType != SessionType.Current && session.SessionType != SessionType.DeletedHistory)
+            .Where(session => session.SessionType != SessionType.Current && session.SessionType != SessionType.DeletedHistory && session.SessionType != SessionType.DeletedCollection)
             .OrderBy(session => session.Id)
             .Include(session => session.Windows.OrderBy(window => window.SortPosition).ThenBy(window => window.Id))
             .ThenInclude(window => window.Tabs.OrderBy(tab => tab.SortPosition).ThenBy(tab => tab.Id))
@@ -137,15 +137,39 @@ public class DatabaseService : IDatabaseService
             .SingleOrDefaultAsync(session => session.Id == id);
         if (entry is null) return;
 
-        if (entry.SourceKey is null)
+        if (entry.SessionType is SessionType.Saved or SessionType.Updated)
+            entry.SessionType = SessionType.DeletedCollection;
+        else if (entry.SessionType == SessionType.Previous && entry.SourceKey is null)
             context.Sessions.Remove(entry);
-        else
+        else if (entry.SessionType == SessionType.Previous)
         {
             entry.Windows.Clear();
             entry.SessionType = SessionType.DeletedHistory;
         }
 
         await context.SaveChangesAsync();
+    }
+
+    public async Task<List<Session>> GetDeletedCollectionsAsync()
+    {
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        return await context.Sessions.AsNoTracking()
+            .Where(session => session.SessionType == SessionType.DeletedCollection).ToListAsync();
+    }
+
+    public async Task<Session?> RecoverCollectionAsync(int id)
+    {
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        var entry = await context.Sessions.Where(session => session.SessionType == SessionType.DeletedCollection)
+            .Include(session => session.Windows.OrderBy(window => window.SortPosition).ThenBy(window => window.Id))
+            .ThenInclude(window => window.Tabs.OrderBy(tab => tab.SortPosition).ThenBy(tab => tab.Id))
+            .AsSplitQuery().SingleOrDefaultAsync(session => session.Id == id);
+        if (entry is null) return null;
+        entry.SessionType = SessionType.Saved;
+        await context.SaveChangesAsync();
+        return entry;
     }
 
     private static void NormalizeOrder(Session session)

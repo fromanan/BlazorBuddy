@@ -114,7 +114,7 @@ internal static class SessionBuddyBackup
         : ReadMetadata(source, "id", "description", "sourceId", "sourceTitle", "sourceType", "touched", "pinned");
 
     public static string? ReadWindowMetadata(JsonElement source) =>
-        ReadMetadata(source, "id", "description", "type", "state", "top", "left", "width", "height", "focused", "alwaysOnTop");
+        ReadMetadata(source, "id", "description", "type", "state", "top", "left", "width", "height", "focused", "alwaysOnTop", "tabGroups");
 
     public static string? ReadTabMetadata(JsonElement source) =>
         ReadMetadata(source, "id", "favIconUrl", "titleOriginal", "description", "userDescription", "groupId", "active");
@@ -124,8 +124,9 @@ internal static class SessionBuddyBackup
         if (source.ValueKind != JsonValueKind.Object) return null;
         var value = new JsonObject();
         foreach (var key in keys)
-            if (source.TryGetProperty(key, out var item) && item.ValueKind is
-                JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
+            if (source.TryGetProperty(key, out var item) && (item.ValueKind is
+                JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False ||
+                key == "tabGroups" && item.ValueKind == JsonValueKind.Array))
                 value[key] = JsonNode.Parse(item.GetRawText());
         return value.Count == 0 ? null : value.ToJsonString();
     }

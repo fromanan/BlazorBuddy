@@ -53,6 +53,7 @@ public interface ISessionService : IUpdateTrigger
     Task DuplicateSession(int sessionId, string? newName);
 
     Task DeleteSession(int sessionId);
+    Task RecoverCollectionAsync(int sessionId);
 
     Task UnifyWindows(int sessionId);
 

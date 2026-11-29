@@ -1,8 +1,18 @@
 ﻿@using Application.Data.Models
 @inject ILayoutService LayoutService
 @inject ISessionService SessionService
+@inject IBrowserService BrowserService
+@inject IJSRuntime JS
 <li class="window @Window.SelectedWindowClass">
     <div>
+        @if (CanControl)
+        {
+            <button type="button" disabled="@_controlling" @onclick="SaveAndCloseAsync">Save and close window tabs</button>
+        }
+        @if (_liveError is not null)
+        {
+            <p role="alert">@_liveError</p>
+        }
         @if (CanEdit)
         {
             <ClickableIcon Label="Remove folder" IconClass="tab-close" Url="../img/xto.png" ClickAction="@OnWindowCloseClicked"/>
@@ -25,6 +35,13 @@
     <ul class="tab-list">
         @foreach (Tab tab in SortedTabs)
         {
+            @if (CanControl)
+            {
+                <li>
+                    <button type="button" disabled="@_controlling" @onclick="() => FocusAsync(tab)">Focus @tab.Title</button>
+                    <button type="button" disabled="@_controlling" @onclick="() => ConfirmCloseAsync(tab)">Close @tab.Title</button>
+                </li>
+            }
             <TabTemplate @key="tab" Tab="@tab" CanEdit="@CanEdit" TabCloseAction="@OnTabCloseClicked"
                 CanReorder="@CanReorderLinks" CanMoveUp="@(tab != Window.Tabs[0])"
                 CanMoveDown="@(tab != Window.Tabs[^1])" MoveAction="@(direction => MoveLinkAsync(tab.Id, direction))"/>
@@ -51,6 +68,50 @@
 
     [Parameter]
     public bool CanEdit { get; set; }
+
+    private bool _controlling;
+    private string? _liveError;
+    private bool CanControl => BrowserService.SupportsLiveControls && Window.BrowserId.HasValue &&
+        !SessionService.HasActiveSearch && SessionService.SelectedSession.SessionType == SessionType.Current;
+
+    private async Task ConfirmCloseAsync(Tab tab)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", $"Close {tab.Title ?? "this tab"}?"))
+            await ControlAsync("close", new[] { tab });
+    }
+
+    private async Task SaveAndCloseAsync()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Save {Window.Title} as a collection and close its captured tabs?"))
+            return;
+        await RunControlAsync(async () =>
+        {
+            var session = new Session { Windows = new() { Window.Copy() } };
+            await SessionService.SaveSession(session, Window.Title);
+            await BrowserService.ControlAsync("close", Window, Window.Tabs);
+        });
+    }
+
+    private Task FocusAsync(Tab tab) => ControlAsync("focus", new[] { tab });
+
+    private Task ControlAsync(string action, IReadOnlyList<Tab> tabs) =>
+        RunControlAsync(() => BrowserService.ControlAsync(action, Window, tabs));
+
+    private async Task RunControlAsync(Func<Task> action)
+    {
+        _controlling = true;
+        _liveError = null;
+        try
+        {
+            await action();
+            SessionService.SetCurrentWindows(await BrowserService.CaptureAsync());
+        }
+        catch (Exception exception) when (exception is JSException or Application.Data.Exceptions.DatabaseException)
+        {
+            _liveError = exception.Message.Split('\n')[0];
+        }
+        finally { _controlling = false; }
+    }
 
     private bool CanReorder => CanEdit && !SessionService.HasActiveSearch;
     private bool CanReorderLinks => CanReorder && LayoutService.ActiveSortOrder is SortOrder.Default or SortOrder.Custom;
