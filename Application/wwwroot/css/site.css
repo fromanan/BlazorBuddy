@@ -271,85 +271,91 @@ h5.session-title {
     margin: 0 0 8px;
 }
 
+ul.window-list,
+ul.tab-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
 ul.window-list > li.window {
+    min-width: 0;
     margin: 0 0 1rem;
-    padding: 0.7rem 0.85rem 0.4rem;
+    padding: 0.65rem 0.8rem;
     background: #fff;
     border: 1px solid var(--workspace-border);
     border-radius: 6px;
-    overflow-wrap: anywhere;
 }
 
 ul.window-list > li.selected-window {
     border-color: #78a4d2;
 }
 
-ul.tab-list > li {
+.window-heading,
+ul.tab-list > li.tab {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 0.45rem;
+}
+
+.window-heading {
+    margin-bottom: 0.35rem;
+}
+
+.window-heading > .mud-icon-root,
+.tab-icon,
+.window-counts {
+    flex: none;
+    color: rgb(var(--workspace-secondary-rgb));
+}
+
+.window-counts {
+    white-space: nowrap;
+}
+
+.window-heading .window-title,
+.tab-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: start;
+}
+
+ul.tab-list > li.tab {
+    min-height: 2rem;
+    padding-inline: 0.25rem;
+    border-radius: 4px;
+}
+
+.tab-title {
+    flex: 1 1 auto;
+}
+
+button.tab-title:enabled {
+    cursor: pointer;
+}
+
+li.tab:hover,
+li.tab:focus-within,
+button.tab-title:focus-visible {
+    background: var(--control-hover);
+}
+
+.row-actions {
+    display: flex;
+    align-items: center;
+    flex: none;
+    margin-inline-start: auto;
+}
+
+.row-actions > .mud-icon-button {
+    padding: 0.3rem;
+}
+
+.window-error {
     margin: 0.35rem 0;
-}
-
-div.nav-scrollable nav > hr {
-    color: #eee;
-    margin: 5px 10px 20px;
-}
-
-ul.window-list li.window {
-    list-style-image: url(../img/win.png);
-    position: relative;
-}
-
-ul.tab-list li.tab {
-    list-style: none;
-    position: relative;
-    margin-left: 5px;
-}
-
-ul.tab-list li.tab:before {
-    content: '';
-    width: 10%;
-    height: 100%;
-    position: absolute;
-    left: -10%;
-}
-
-img.favicon {
-    position: absolute;
-    display: block;
-    left: -27px;
-    margin-top: 2px;
-}
-
-img.tab-close {
-    position: absolute;
-    display: none;
-    left: -54px;
-    margin-top: 1px;
-}
-
-li.window > div:hover > a > img.tab-close {
-    display: block;
-}
-
-li.window > div > a > img.tab-close {
-    left: -50px;
-    margin-top: 2px;
-}
-
-li.window > div:before {
-    content: '';
-    width: 10%;
-    height: 30%;
-    position: absolute;
-    left: -10%;
-}
-
-li.tab:hover > a > img.tab-close {
-    display: block;
-}
-
-ul.window-list {
-    margin: 1rem 0 0;
-    padding-inline-start: 1.3rem;
 }
 
 div.icons {

@@ -1,26 +1,37 @@
 ﻿@using Application.Data.Models
 <li class="tab" @onkeydown="OnReorderKey">
-    <MiniIcon Class="favicon" Url="../img/default.png"/>
-    @if (CanEdit)
+    <MudIcon Class="tab-icon" Icon="@Icons.Material.Outlined.Description" Size="Size.Small" />
+    @if (CanControl)
     {
-        <ClickableIcon Label="Remove link" IconClass="tab-close" Url="../img/xto.png" ClickAction="@OnTabCloseClicked"/>
+        <button type="button" class="nostyle tab-title" title="@TabDescription" disabled="@IsControlling"
+                aria-label="@($"Focus {DisplayTitle}")" @onclick="FocusLiveTab">@DisplayTitle</button>
     }
-    @if (CanReorder)
+    else if (Application.Services.FileService.CanNavigate(Tab.Url))
     {
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!CanMoveUp)" OnClick="() => MoveAction(-1)">Move link up</MudButton>
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!CanMoveDown)" OnClick="() => MoveAction(1)">Move link down</MudButton>
+        <a href="@Tab.Url" target="_blank" rel="noopener noreferrer" class="clickonly tab-title" title="@TabDescription">@DisplayTitle</a>
     }
-    <div>
-        @if (Application.Services.FileService.CanNavigate(Tab.Url))
+    else
+    {
+        <span class="tab-title" title="@TabDescription">@DisplayTitle</span>
+    }
+    <div class="row-actions">
+        @if (CanReorder)
         {
-            <a href="@Tab.Url" target="_blank" rel="noopener noreferrer" class="clickonly">@Tab.Title</a>
+            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" aria-label="Move link up"
+                           title="Move link up" Disabled="@(!CanMoveUp)" OnClick="() => MoveAction(-1)" />
+            <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" aria-label="Move link down"
+                           title="Move link down" Disabled="@(!CanMoveDown)" OnClick="() => MoveAction(1)" />
         }
-        else
+        @if (CanControl)
         {
-            <span>@Tab.Title</span>
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="@($"Close {DisplayTitle}")"
+                           title="Close tab" Disabled="@IsControlling" OnClick="CloseLiveTab" />
         }
-        <br/>
-        <span class="link-color">@Tab.Url</span>
+        else if (CanEdit)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="@($"Remove {DisplayTitle}")"
+                           title="Remove link" OnClick="OnTabCloseClicked" />
+        }
     </div>
 </li>
 
@@ -36,6 +47,15 @@
 
     [Parameter]
     public bool CanEdit { get; set; }
+
+    [Parameter] public bool CanControl { get; set; }
+    [Parameter] public bool IsControlling { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> FocusLiveTab { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> CloseLiveTab { get; set; }
+
+    private string DisplayTitle => string.IsNullOrWhiteSpace(Tab.Title) ? Tab.Url ?? "Untitled tab" : Tab.Title;
+    private string TabDescription => string.IsNullOrWhiteSpace(Tab.Url) || Tab.Url == DisplayTitle
+        ? DisplayTitle : $"{DisplayTitle}\n{Tab.Url}";
 
     [Parameter] public bool CanReorder { get; set; }
     [Parameter] public bool CanMoveUp { get; set; }

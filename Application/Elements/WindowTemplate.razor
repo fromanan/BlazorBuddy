@@ -1,50 +1,47 @@
-﻿@using Application.Data.Models
+@using Application.Data.Models
 @inject ILayoutService LayoutService
 @inject ISessionService SessionService
 @inject IBrowserService BrowserService
 @inject IJSRuntime JS
 <li class="window @Window.SelectedWindowClass">
-    <div @onkeydown="OnFolderReorderKey">
-        @if (CanControl)
-        {
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_controlling" OnClick="SaveAndCloseAsync">Save and close window tabs</MudButton>
-        }
-        @if (_liveError is not null)
-        {
-            <p role="alert">@_liveError</p>
-        }
-        @if (CanEdit)
-        {
-            <ClickableIcon Label="Remove folder" IconClass="tab-close" Url="../img/xto.png" ClickAction="@OnWindowCloseClicked"/>
-        }
+    <div class="window-heading" @onkeydown="OnFolderReorderKey">
+        <MudIcon Icon="@Icons.Material.Outlined.WebAsset" Size="Size.Small" />
         <ButtonWithMenu Class="@Window.WindowTitleClass" ContextMenuId="@ContextMenuId.WINDOW" Trigger="@Trigger">
             @Window.Title
         </ButtonWithMenu>
-        @if (CanReorder)
-        {
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@IsFirstFolder" OnClick="() => MoveFolderAsync(-1)">Move folder up</MudButton>
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@IsLastFolder" OnClick="() => MoveFolderAsync(1)">Move folder down</MudButton>
-        }
-        <div class="window-counts">
-            <Spacer/>
-            <span class="text-secondary">
-                @Utils.Pluralize(Window.TabCount, "tab")
-            </span>
+        <span class="window-counts text-secondary">@Utils.Pluralize(Window.TabCount, "tab")</span>
+        <div class="row-actions">
+            @if (CanControl)
+            {
+                <MudIconButton Icon="@Icons.Material.Outlined.Save" Size="Size.Small" aria-label="Save and close window tabs"
+                               title="Save and close window tabs" Disabled="@_controlling" OnClick="SaveAndCloseAsync" />
+            }
+            @if (CanReorder)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowUp" Size="Size.Small" aria-label="Move folder up"
+                               title="Move folder up" Disabled="@IsFirstFolder" OnClick="() => MoveFolderAsync(-1)" />
+                <MudIconButton Icon="@Icons.Material.Filled.KeyboardArrowDown" Size="Size.Small" aria-label="Move folder down"
+                               title="Move folder down" Disabled="@IsLastFolder" OnClick="() => MoveFolderAsync(1)" />
+            }
+            @if (CanEdit)
+            {
+                <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Remove folder"
+                               title="Remove folder" OnClick="OnWindowCloseClicked" />
+            }
         </div>
     </div>
+    @if (_liveError is not null)
+    {
+        <p class="window-error" role="alert">@_liveError</p>
+    }
     <ul class="tab-list">
         @foreach (Tab tab in SortedTabs)
         {
-            @if (CanControl)
-            {
-                <li>
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_controlling" OnClick="() => FocusAsync(tab)">Focus @tab.Title</MudButton>
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_controlling" OnClick="() => ConfirmCloseAsync(tab)">Close @tab.Title</MudButton>
-                </li>
-            }
             <TabTemplate @key="@(CanEdit ? (object)tab.Id : tab)" Tab="@tab" CanEdit="@CanEdit" TabCloseAction="@OnTabCloseClicked"
-                CanReorder="@CanReorderLinks" CanMoveUp="@(tab != Window.Tabs[0])"
-                CanMoveDown="@(tab != Window.Tabs[^1])" MoveAction="@(direction => MoveLinkAsync(tab.Id, direction))"/>
+                         CanControl="@CanControl" IsControlling="@_controlling"
+                         FocusLiveTab="() => FocusAsync(tab)" CloseLiveTab="() => ConfirmCloseAsync(tab)"
+                         CanReorder="@CanReorderLinks" CanMoveUp="@(tab != Window.Tabs[0])"
+                         CanMoveDown="@(tab != Window.Tabs[^1])" MoveAction="@(direction => MoveLinkAsync(tab.Id, direction))"/>
         }
     </ul>
 </li>
