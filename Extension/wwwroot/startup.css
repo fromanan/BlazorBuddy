@@ -1,6 +1,7 @@
 .startup-loader {
     position: fixed;
     inset: 0;
+    z-index: 2000;
     display: grid;
     place-items: center;
     color: #315f9e;
@@ -15,6 +16,7 @@
     border-top-color: currentColor;
     border-radius: 50%;
     animation: startup-spin 0.8s linear infinite;
+    will-change: transform;
 }
 
 .startup-label {
@@ -44,11 +46,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .startup-spinner {
-        animation: startup-pulse 1.8s ease-in-out infinite alternate;
+        animation: none;
+        will-change: auto;
     }
-}
-
-@keyframes startup-pulse {
-    from { opacity: 0.55; }
-    to { opacity: 1; }
 }

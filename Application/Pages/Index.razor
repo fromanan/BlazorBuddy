@@ -11,36 +11,58 @@
 
 <PageTitle>@WorkspaceTitle</PageTitle>
 
-@if (SessionService.HasActiveSearch)
+@if (_loading)
 {
-    var results = SessionService.FindSearchResults(LayoutService.ActiveSortOrder);
-    <section aria-label="Search results">
-        <h2>Search results</h2>
-        @if (results.Count == 0)
-        {
-            <p>No matches.</p>
-        }
-        else
-        {
-            <ul>
-                @foreach (var result in results)
-                {
-                    <li>
-                        <MudButton Size="Size.Small" OnClick="() => JumpToResult(result)">
-                            @result.Title · @result.Kind@(result.Kind == "Collection" ? "" : $" · {result.Collection}")
-                        </MudButton>
-                    </li>
-                }
-            </ul>
-        }
-    </section>
+    <div role="status">
+        <span class="workspace-loading-label">Loading workspace…</span>
+        <MudStack Spacing="3" aria-hidden="true">
+            <MudSkeleton Animation="MudBlazor.Animation.Wave" Width="min(15rem, 65%)" Height="2.25rem" Class="workspace-skeleton" />
+            <MudSkeleton Animation="MudBlazor.Animation.Wave" Width="6rem" Height="1.25rem" Class="workspace-skeleton" />
+            @for (var row = 0; row < 5; row++)
+            {
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="MudBlazor.Animation.Wave"
+                                 Width="1rem" Height="1rem" Class="workspace-skeleton" />
+                    <MudSkeleton Animation="MudBlazor.Animation.Wave" Width="min(24rem, 75%)" Height="1.5rem" Class="workspace-skeleton" />
+                </MudStack>
+            }
+        </MudStack>
+    </div>
 }
+else
+{
+    @if (SessionService.HasActiveSearch)
+    {
+        var results = SessionService.FindSearchResults(LayoutService.ActiveSortOrder);
+        <section aria-label="Search results">
+            <h2>Search results</h2>
+            @if (results.Count == 0)
+            {
+                <p>No matches.</p>
+            }
+            else
+            {
+                <ul>
+                    @foreach (var result in results)
+                    {
+                        <li>
+                            <MudButton Size="Size.Small" OnClick="() => JumpToResult(result)">
+                                @result.Title · @result.Kind@(result.Kind == "Collection" ? "" : $" · {result.Collection}")
+                            </MudButton>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
 
-@SessionService.RenderSelectedSession()
+    @SessionService.RenderSelectedSession()
+}
 
 @code
 {
     private bool _applyingLink;
+    private bool _loading = true;
     private WorkspaceSearchResult? _searchTarget;
 
     [SupplyParameterFromQuery(Name = "collection")]
@@ -75,6 +97,7 @@
     protected override async Task OnInitializedAsync()
     {
         await SessionService.Initialize(ContextMenuService, DatabaseService);
+        _loading = false;
     }
 
     protected override void OnParametersSet()

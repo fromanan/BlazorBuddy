@@ -115,6 +115,15 @@ button.window-title, div.window-counts {
     background: var(--workspace-background);
 }
 
+.workspace-loading-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 .content {
     padding: 1.4rem var(--workspace-gutter) 2rem;
 }

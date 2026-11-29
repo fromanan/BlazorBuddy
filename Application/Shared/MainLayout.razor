@@ -1,7 +1,8 @@
-﻿@inject IContextMenuService ContextMenuService
+@inject IContextMenuService ContextMenuService
 @inject Application.Interfaces.IDialogService DialogService
 
 @inject ISessionService SessionService
+@inject IDatabaseService DatabaseService
 
 @inherits LayoutComponentBase
 
@@ -30,12 +31,41 @@
             <img src="favicon.png" alt="" width="28" height="28" />
         </a>
         <div class="workspace-search">
-            <SearchBar Placeholder="Search collections and links" QueryChanged="SessionService.UpdateSearch" />
+            @if (_loading)
+            {
+                <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="MudBlazor.Animation.Wave"
+                             Height="2rem" Class="workspace-skeleton" aria-hidden="true" />
+            }
+            else
+            {
+                <SearchBar Placeholder="Search collections and links" QueryChanged="SessionService.UpdateSearch" />
+            }
         </div>
-        <MainNavBar/>
+        @if (_loading)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Circle" Animation="MudBlazor.Animation.Wave"
+                         Width="2rem" Height="2rem" Class="workspace-skeleton" aria-hidden="true" />
+        }
+        else
+        {
+            <MainNavBar/>
+        }
     </header>
     <div class="sidebar">
-        <NavMenu/>
+        @if (_loading)
+        {
+            <MudStack Class="sidebar-skeleton" Spacing="3" aria-hidden="true">
+                <MudSkeleton Animation="MudBlazor.Animation.Wave" Width="55%" Height="1.5rem" Class="workspace-skeleton" />
+                @for (var row = 0; row < 3; row++)
+                {
+                    <MudSkeleton Animation="MudBlazor.Animation.Wave" Width="85%" Height="1.25rem" Class="workspace-skeleton" />
+                }
+            </MudStack>
+        }
+        else
+        {
+            <NavMenu/>
+        }
     </div>
     
     <main>
@@ -48,6 +78,13 @@
 @code {
     private MudThemeProvider _themeProvider = null!;
     private bool _darkMode;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SessionService.Initialize(ContextMenuService, DatabaseService);
+        _loading = false;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

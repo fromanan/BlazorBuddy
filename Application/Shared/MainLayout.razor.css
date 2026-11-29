@@ -52,6 +52,21 @@
     background: var(--navigation-surface);
 }
 
+.sidebar ::deep .sidebar-skeleton {
+    padding: 1rem var(--workspace-gutter);
+}
+
+.workspace-toolbar ::deep .workspace-skeleton,
+.sidebar ::deep .workspace-skeleton {
+    background-color: color-mix(in srgb, var(--navigation-ink) 22%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page ::deep .workspace-skeleton::after {
+        animation: none;
+    }
+}
+
 main {
     min-width: 0;
 }
