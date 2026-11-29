@@ -1,5 +1,5 @@
 ﻿@using Application.Data.Models
-<li class="tab">
+<li class="tab" @onkeydown="OnReorderKey">
     <MiniIcon Class="favicon" Url="../img/default.png"/>
     @if (CanEdit)
     {
@@ -47,6 +47,13 @@
     #region Event Handlers
 
     private Task OnTabCloseClicked(MouseEventArgs args) => TabCloseAction(Tab.Id);
+
+    private Task OnReorderKey(KeyboardEventArgs args) => (CanReorder && args.AltKey, args.Key) switch
+    {
+        (true, "ArrowUp") when CanMoveUp => MoveAction(-1),
+        (true, "ArrowDown") when CanMoveDown => MoveAction(1),
+        _ => Task.CompletedTask
+    };
 
     #endregion
 }

@@ -98,7 +98,7 @@
     {
         foreach (Window window in Windows)
         {
-            <WindowTemplate @key="window" Window="@window" CanEdit="@IsRenameable" WindowCloseAction="@OnCloseWindow" TabCloseAction="@OnCloseTab"/>
+            <WindowTemplate @key="@(IsRenameable ? (object)window.Id : window)" Window="@window" CanEdit="@IsRenameable" WindowCloseAction="@OnCloseWindow" TabCloseAction="@OnCloseTab"/>
         }
     }
 </ul>
