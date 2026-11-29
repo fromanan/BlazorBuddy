@@ -156,6 +156,13 @@ public class SessionService : ISessionService
         SelectionChanged(id);
     }
 
+    public void SelectFromLink(string? backupId)
+    {
+        var linked = backupId is null ? null : _sessionTable.Values.FirstOrDefault(session =>
+            session.Id != 0 && string.Equals(session.BackupId, backupId, StringComparison.Ordinal));
+        UpdateSelection(linked?.Id ?? 0);
+    }
+
     public Task AddSession(Session session) => InsertSession(session);
 
     public async Task SaveCurrentSession(string? name = null)

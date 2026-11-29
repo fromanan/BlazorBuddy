@@ -2,11 +2,13 @@
 @inject ILayoutService LayoutService
 @inject IContextMenuService ContextMenuService
 @inject IDatabaseService DatabaseService
+@inject NavigationManager Navigation
+@implements IDisposable
 
 @page "/"
 @page "/index.html"
 
-<PageTitle>Blazor Buddy</PageTitle>
+<PageTitle>@WorkspaceTitle</PageTitle>
 
 <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ToggleTrashAsync">@(_showTrash ? "Hide deleted collections" : "Deleted collections")</MudButton>
 @if (_showTrash)
@@ -32,6 +34,13 @@
 {
     private bool _showTrash;
     private List<Session> _deleted = new();
+    private bool _applyingLink;
+
+    [SupplyParameterFromQuery(Name = "collection")]
+    private string? LinkedCollection { get; set; }
+
+    private string WorkspaceTitle => SessionService.SelectedSessionId == 0
+        ? "Blazor Buddy" : $"{SessionService.SelectedSession.Title ?? Session.DEFAULT_NAME} · Blazor Buddy";
 
     private async Task ToggleTrashAsync()
     {
@@ -49,13 +58,47 @@
 
     protected override void OnInitialized()
     {
-        SessionService.SubscribeToUpdate(UpdateView);
-        LayoutService.SubscribeToUpdate(UpdateView);
+        SessionService.SessionsUpdated += UpdateView;
+        SessionService.SelectionChanged += OnSelectionChanged;
+        LayoutService.LayoutStyleChanged += OnLayoutChanged;
+        LayoutService.SortOrderChanged += OnSortChanged;
     }
 
     protected override async Task OnInitializedAsync()
     {
         await SessionService.Initialize(ContextMenuService, DatabaseService);
+    }
+
+    protected override void OnParametersSet()
+    {
+        _applyingLink = true;
+        try
+        {
+            SessionService.SelectFromLink(LinkedCollection);
+        }
+        finally
+        {
+            _applyingLink = false;
+        }
+    }
+
+    private void OnSelectionChanged(int id)
+    {
+        UpdateView();
+        if (_applyingLink) return;
+        var url = Navigation.GetUriWithQueryParameter("collection", id == 0 ? null : SessionService.SelectedSession.BackupId);
+        if (url != Navigation.Uri) Navigation.NavigateTo(url);
+    }
+
+    private void OnLayoutChanged(LayoutStyle _) => UpdateView();
+    private void OnSortChanged(SortOrder _) => UpdateView();
+
+    public void Dispose()
+    {
+        SessionService.SessionsUpdated -= UpdateView;
+        SessionService.SelectionChanged -= OnSelectionChanged;
+        LayoutService.LayoutStyleChanged -= OnLayoutChanged;
+        LayoutService.SortOrderChanged -= OnSortChanged;
     }
 
     #endregion

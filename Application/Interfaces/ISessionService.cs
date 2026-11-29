@@ -27,6 +27,7 @@ public interface ISessionService : IUpdateTrigger
     Task Initialize(IContextMenuService contextMenuService, IDatabaseService databaseService);
 
     void UpdateSelection(int id);
+    void SelectFromLink(string? backupId);
     bool HasActiveSearch { get; }
     Task MoveFolderAsync(int sessionId, int folderId, int direction);
     Task MoveLinkAsync(int sessionId, int folderId, int linkId, int direction);
