@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string] $ArtifactsDirectory,
-    [Parameter(Mandatory)][string] $OutputDirectory
+    [Parameter(Mandatory)][string] $OutputDirectory,
+    [string] $PublishDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,9 +12,16 @@ $output = [IO.Path]::GetFullPath($OutputDirectory)
 if (Test-Path -LiteralPath $output) { throw "Choose a fresh extension output directory." }
 
 $project = Join-Path $repository 'Extension/Extension.csproj'
-dotnet publish $project --configuration Release --artifacts-path $artifacts --nologo
-if ($LASTEXITCODE) { throw "Blazor publish failed with exit code $LASTEXITCODE." }
+$publishArgs = @($project, '--configuration', 'Release', '--artifacts-path', $artifacts, '--nologo')
 $published = Join-Path $artifacts 'publish/Extension/release/wwwroot'
+if ($PublishDirectory) {
+    $PublishDirectory = [IO.Path]::GetFullPath($PublishDirectory)
+    if (Test-Path -LiteralPath $PublishDirectory) { throw "Choose a fresh .NET publish directory." }
+    $publishArgs += @('--output', $PublishDirectory)
+    $published = Join-Path $PublishDirectory 'wwwroot'
+}
+dotnet publish @publishArgs
+if ($LASTEXITCODE) { throw "Blazor publish failed with exit code $LASTEXITCODE." }
 
 $payload = [System.Collections.Generic.List[object]]::new()
 function Copy-Payload([string] $Source, [string] $Relative) {

@@ -4,13 +4,17 @@ BlazorBuddy runs either as a standalone Chromium extension or as a Blazor Server
 
 ## Build and install the standalone extension
 
-Use a .NET 10 or newer SDK and PowerShell. From the repository root, pick a build cache and a fresh package directory.
+Use a .NET 10 or newer SDK and PowerShell 7. From the repository root, run:
 
 ```powershell
-./Tools/Build-Extension.ps1 -ArtifactsDirectory ./Extension/obj/package-build -OutputDirectory ./Extension/bin/unpacked
+./Tools/Publish-Extension.ps1
 ```
 
-Open the browser's extensions page, enable developer mode, and **Load unpacked** from the package directory. Use the toolbar action to open BlazorBuddy, then select **Refresh browser tabs**. The app runs fully inside the extension, and stores the library in IndexedDB and automatic recovery snapshots in Chromium extension storage. Open the extension's options to configure snapshot history.
+Open the browser's extensions page, enable developer mode, and **Load unpacked** from `Extension/bin/published`. After each successful publish, use **Reload** on that extension's card and reopen its app tab. Keep loading from the same path and profile to retain the same extension identity and local library. To move from an earlier unpacked path, back up the old instance and restore into the new one before removing the old instance.
+
+The publisher stages and verifies a complete package before replacing the live folder. Generated files stay out of Git, and the last successful package is kept in `Extension/bin/published-previous`. For a separate, one-off package, run `Tools/Build-Extension.ps1` with explicit artifact and fresh output directories.
+
+Use the toolbar action to open BlazorBuddy, then select **Refresh browser tabs**. The app runs fully inside the extension and stores the library in IndexedDB and automatic recovery snapshots in Chromium extension storage. Open the extension's options to configure snapshot history.
 
 In **Current Session**, use **Focus** or **Close** on a captured tab. **Save and close window tabs** saves the captured window as a collection before closing its captured tabs. If a tab changes after capture, refresh before closing it. With **Original windows**, the extension restores saved bounds, window state, pins, active tabs, and tab groups where Chrome supports them. Use **Deleted collections** to recover saved collections you deleted. The trash is stored in the library and survives a browser restart.
 
