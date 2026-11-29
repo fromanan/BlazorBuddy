@@ -19,10 +19,11 @@ public class FileService : IFileService
         _js = js;
     }
 
-    public async Task ExportAsync()
+    public Task ExportAsync() => ExportAsync("json");
+
+    private static object CollectionData(IEnumerable<Session> sessions)
     {
-        var sessions = await _database.GetSessionsAsync();
-        var collections = sessions.Where(session => session.SessionType != SessionType.Previous)
+        var collections = sessions
             .Select(session => new
             {
                 title = session.Title,
@@ -35,22 +36,30 @@ public class FileService : IFileService
                     links = window.Tabs.Select(tab => new { title = tab.Title, url = tab.Url, pinned = tab.IsPinned })
                 })
             });
-        await DownloadAsync("collections", new { collections });
+        return new { collections };
     }
 
     public async Task ExportAsync(string format)
     {
-        if (format == "json")
+        var sessions = (await _database.GetSessionsAsync())
+            .OrderBy(session => session.Created ?? session.LastChange).ToList();
+        await ExportSelectionAsync(format, sessions, "download");
+    }
+
+    public async Task ExportSelectionAsync(string format, IReadOnlyList<Session> sessions, string destination)
+    {
+        var collections = sessions.Where(session => session.SessionType is SessionType.Saved or SessionType.Updated).ToList();
+        var (extension, mime, contents) = format == "json"
+            ? ("json", "application/json", JsonSerializer.Serialize(CollectionData(collections)))
+            : CollectionFormats.Export(format, collections);
+        var filename = $"blazorbuddy-collections-{DateTime.UtcNow:yyyy-MM-dd-HHmmss}.{extension}";
+        if (destination == "download")
         {
-            await ExportAsync();
+            await _js.InvokeVoidAsync("blazorBuddyDownload", filename, contents, mime);
             return;
         }
-
-        var sessions = (await _database.GetSessionsAsync())
-            .Where(session => session.SessionType != SessionType.Previous).ToList();
-        var (extension, mime, contents) = CollectionFormats.Export(format, sessions);
-        await _js.InvokeVoidAsync("blazorBuddyDownload",
-            $"blazorbuddy-collections-{DateTime.UtcNow:yyyy-MM-dd-HHmmss}.{extension}", contents, mime);
+        await using var module = await _js.InvokeAsync<IJSObjectReference>("import", "./js/selection-transfer.js");
+        await module.InvokeVoidAsync("writeExport", destination, filename, contents, mime);
     }
 
     public async Task BackupAsync()

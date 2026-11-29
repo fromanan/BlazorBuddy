@@ -14,14 +14,24 @@
             <textarea class="import-text" id="@Id-file-contents" @ref="_textarea" disabled="@(_busy || _fileContents is not null)" spellcheck="false" rows="10"></textarea>
             @if (!IsRestore)
             {
-                <MudSelect T="string" Label="Format" @bind-Value="_format" ToStringFunc="FormatLabel" Disabled="@_busy" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelect T="string" Label="Format" Value="@_format" ValueChanged="ChangeFormat" ToStringFunc="FormatLabel" Disabled="@_busy" Variant="Variant.Outlined" Margin="Margin.Dense">
                     <MudSelectItem T="string" Value='@("auto")'>Detect automatically</MudSelectItem>
                     <MudSelectItem T="string" Value='@("urls")'>URLs and URL groups</MudSelectItem>
                     <MudSelectItem T="string" Value='@("pairs")'>Title/URL pairs and groups</MudSelectItem>
                 </MudSelect>
             }
-            <label for="@FileInputId">Or select a file</label>
-            <InputFile id="@FileInputId" OnChange="ReadFileAsync" accept=".json,.txt,.md,.html,.csv" disabled="@_busy" />
+            <label class="import-file-drop" for="@FileInputId">
+                Drop a file here or choose a file
+                <InputFile id="@FileInputId" OnChange="ReadFileAsync" accept=".json,.txt,.md,.html,.csv" disabled="@_busy" />
+            </label>
+            @if (!IsRestore)
+            {
+                <MudButton Size="Size.Small" Disabled="@_busy" OnClick="PreviewAsync">Preview import</MudButton>
+                @if (_preview is not null)
+                {
+                    <p role="status">@_preview</p>
+                }
+            }
             @if (_fileName is not null)
             {
                 <span>@_fileName</span>
@@ -57,6 +67,54 @@
     private bool IsRestore => Id == DialogId.Restore;
     private string FileInputId => Id + "-source-file";
     private string _format = "auto";
+    private string? _preview;
+    private bool _dropReady;
+    private bool? TitleUrlPairs => _format switch { "pairs" => true, "urls" => false, _ => null };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!IsOpen || _dropReady) return;
+        _dropReady = true;
+        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/selection-transfer.js");
+    }
+
+    private void ChangeFormat(string value)
+    {
+        _format = value;
+        _preview = null;
+        if (!IsRestore && _fileContents is { } contents)
+            Preview(contents);
+    }
+
+    private async Task PreviewAsync()
+    {
+        try
+        {
+            Preview(_fileContents ?? await ReadPastedTextAsync());
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            _preview = "Pasted text must be 25 MiB or smaller.";
+        }
+    }
+
+    private void Preview(string contents)
+    {
+        try
+        {
+            var entries = FileService.Parse(contents, TitleUrlPairs);
+            var text = contents.Trim().TrimStart('\uFEFF').TrimStart();
+            var format = _format != "auto" ? FormatLabel(_format)
+                : text.StartsWith('{') || text.StartsWith('[') ? "JSON"
+                : text.StartsWith("Collection,Folder,", StringComparison.OrdinalIgnoreCase) ? "CSV"
+                : "Text";
+            _preview = $"{format} · {entries.Count} entries · {entries.Sum(entry => entry.TabCount)} links";
+        }
+        catch (Exception exception) when (exception is FormatException or System.Text.Json.JsonException)
+        {
+            _preview = exception is FormatException ? exception.Message : "The input contains invalid JSON.";
+        }
+    }
 
     private static string FormatLabel(string? format) => format switch
     {
@@ -77,6 +135,7 @@
             using var reader = new StreamReader(args.File.OpenReadStream(MaxFileBytes));
             _fileContents = await reader.ReadToEndAsync();
             _fileName = args.File.Name;
+            if (!IsRestore) Preview(_fileContents);
         }
         catch (IOException)
         {
@@ -92,6 +151,7 @@
     {
         _fileContents = null;
         _fileName = null;
+        _preview = null;
     }
 
     private async Task<string> ReadPastedTextAsync()
@@ -112,8 +172,7 @@
         _result = null;
         try
         {
-            bool? titleUrlPairs = _format switch { "pairs" => true, "urls" => false, _ => null };
-            var added = await SessionService.ImportSession(_fileContents ?? await ReadPastedTextAsync(), titleUrlPairs, IsRestore);
+            var added = await SessionService.ImportSession(_fileContents ?? await ReadPastedTextAsync(), TitleUrlPairs, IsRestore);
             if (IsRestore && added == 0)
             {
                 _result = "This backup has already been restored.";

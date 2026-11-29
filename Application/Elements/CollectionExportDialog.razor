@@ -1,0 +1,113 @@
+@inject IDatabaseService Database
+@inject IFileService Files
+
+<MudDialog Visible="@Visible" VisibleChanged="@VisibleChanged">
+    <TitleContent>Export collections</TitleContent>
+    <DialogContent>
+        @if (_collections is null)
+        {
+            <p role="status">Loading collections…</p>
+        }
+        else if (_collections.Count == 0)
+        {
+            <p>No saved collections.</p>
+        }
+        else
+        {
+            <fieldset>
+                <legend>Collections to export</legend>
+                <MudButton Size="Size.Small" OnClick="SelectAll">Select all</MudButton>
+                <MudButton Size="Size.Small" OnClick="_selected.Clear">Clear selection</MudButton>
+                @foreach (var collection in _collections)
+                {
+                    <div @key="collection.Id">
+                        <MudCheckBox T="bool" Label="@(collection.Title ?? Session.DEFAULT_NAME)"
+                                     Value="@_selected.Contains(collection.Id)"
+                                     ValueChanged="selected => Toggle(collection.Id, selected)" />
+                    </div>
+                }
+            </fieldset>
+            <MudSelect T="string" Label="Format" @bind-Value="_format" ToStringFunc="FormatLabel" Dense="true" Margin="Margin.Dense">
+                @foreach (var (format, label) in Formats)
+                {
+                    <MudSelectItem T="string" Value="@format">@label</MudSelectItem>
+                }
+            </MudSelect>
+            @if (_status is not null)
+            {
+                <p role="status">@_status</p>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Disabled="@Disabled" OnClick="ChooseAsync">Select destination</MudButton>
+        <MudButton Disabled="@Disabled" OnClick="DownloadAsync">Download</MudButton>
+        <MudButton Disabled="@Disabled" OnClick="CopyAsync">Copy to clipboard</MudButton>
+        <MudButton OnClick="() => VisibleChanged.InvokeAsync(false)">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<(string Format, string Label)> Formats { get; set; } = [];
+
+    private List<Session>? _collections;
+    private readonly List<int> _selected = new();
+    private string _format = "json";
+
+    private string FormatLabel(string? format) =>
+        Formats.FirstOrDefault(item => item.Format == format).Label ?? string.Empty;
+    private string? _status;
+    private bool _busy;
+    private bool Disabled => _busy || _selected.Count == 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Visible)
+        {
+            _collections = null;
+            return;
+        }
+        if (_collections is not null) return;
+        _selected.Clear();
+        _status = null;
+        _collections = (await Database.GetSessionsAsync())
+            .Where(session => session.SessionType is SessionType.Saved or SessionType.Updated)
+            .OrderBy(session => session.Created ?? session.LastChange).ToList();
+    }
+
+    private void SelectAll()
+    {
+        _selected.Clear();
+        if (_collections is not null) _selected.AddRange(_collections.Select(entry => entry.Id));
+    }
+
+    private void Toggle(int id, bool selected)
+    {
+        if (selected && !_selected.Contains(id)) _selected.Add(id);
+        if (!selected) _selected.Remove(id);
+    }
+
+    private Task ChooseAsync() => ExportAsync("choose");
+    private Task DownloadAsync() => ExportAsync("download");
+    private Task CopyAsync() => ExportAsync("clipboard");
+
+    private async Task ExportAsync(string destination)
+    {
+        if (Disabled || _collections is null) return;
+        var byId = _collections.ToDictionary(entry => entry.Id);
+        _busy = true;
+        _status = null;
+        try
+        {
+            await Files.ExportSelectionAsync(_format, _selected.Select(id => byId[id]).ToList(), destination);
+            if (destination == "clipboard") _status = "Copied selected collections.";
+        }
+        catch (JSException)
+        {
+            _status = "The browser could not export the selection.";
+        }
+        finally { _busy = false; }
+    }
+}

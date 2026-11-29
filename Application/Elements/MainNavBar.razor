@@ -6,6 +6,7 @@
     <MudMenu Icon="@Icons.Material.Filled.MoreVert" aria-label="Workspace actions" title="Workspace actions" Dense="true">
         <MudMenuItem OnClick="OpenImportAsync">Import</MudMenuItem>
         <MudMenu Label="Export" Dense="true">
+            <MudMenuItem OnClick="OpenCollectionExport">Choose collections</MudMenuItem>
             @foreach (var (format, label) in ExportFormats)
             {
                 <MudMenuItem OnClick="() => FileService.ExportAsync(format)">@label</MudMenuItem>
@@ -24,6 +25,8 @@
     </MudMenu>
 </div>
 
+<CollectionExportDialog @bind-Visible="_exportOpen" Formats="@ExportFormats" />
+
 @code
 {
     private static readonly (string Format, string Label)[] ExportFormats =
@@ -35,6 +38,9 @@
     };
 
     private async Task OpenImportAsync() => await DialogService.ShowDialogAsync(DialogId.Import);
+
+    private bool _exportOpen;
+    private void OpenCollectionExport() => _exportOpen = true;
 
     private async Task OpenRestoreAsync() => await DialogService.ShowDialogAsync(DialogId.Restore);
 
