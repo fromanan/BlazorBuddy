@@ -1,12 +1,10 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using Application.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Application.Data.Models;
 
 [Table("Tabs")]
-[PrimaryKey(nameof(Id))]
 public class Tab : IEntity<Tab>
 {
     #region Data Members

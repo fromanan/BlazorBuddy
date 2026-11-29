@@ -20,9 +20,15 @@
         <IconButton ClickActionAsync="@OnSaveClicked" Class="save-button" Disabled="@(!IsSaveable)">
             Save
         </IconButton>
-        <IconButtonWithMenu ContextMenuId="@ContextMenuId.OPEN" Class="open-button" Disabled="@(!IsOpenable)">
-            Open
-        </IconButtonWithMenu>
+        @if (IsOpenable)
+        {
+            <select aria-label="Restore destination" @bind="_restoreDestination" disabled="@_restoring">
+                <option value="original">Original windows</option>
+                <option value="one">One new window</option>
+                <option value="current">This window</option>
+            </select>
+            <button type="button" disabled="@_restoring" @onclick="RestoreTabsAsync">Open</button>
+        }
         <IconButtonWithMenu ContextMenuId="@ContextMenuId.OPTIONS" IconOnly="true" Class="options-button" Disabled="@(IsCurrent)">
             Options
         </IconButtonWithMenu>
@@ -32,6 +38,11 @@
 @if (_captureError is not null && IsCurrent)
 {
     <p role="alert">@_captureError</p>
+}
+
+@if (_restoreError is not null)
+{
+    <p role="alert">@_restoreError</p>
 }
 
 @if (IsRenameable)
@@ -101,6 +112,28 @@
     }
 
     private Task RemoveDuplicatesAsync() => SessionService.RemoveDuplicateLinksAsync(SessionId);
+
+    private string _restoreDestination = "original";
+    private bool _restoring;
+    private string? _restoreError;
+
+    private async Task RestoreTabsAsync()
+    {
+        _restoring = true;
+        _restoreError = null;
+        try
+        {
+            await BrowserService.RestoreAsync(SessionService.SelectedSession, _restoreDestination);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        {
+            _restoreError = exception.Message.Split('\n')[0];
+        }
+        finally
+        {
+            _restoring = false;
+        }
+    }
 
     private bool _capturing;
     private string? _captureError;

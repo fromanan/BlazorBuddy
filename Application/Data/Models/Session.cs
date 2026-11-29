@@ -2,12 +2,10 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Application.Extensions;
 using Application.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Application.Data.Models;
 
 [Table("Sessions")]
-[PrimaryKey(nameof(Id))]
 public class Session : IEntity<Session>
 {
     #region Data Members

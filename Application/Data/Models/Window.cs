@@ -2,12 +2,10 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using Application.Extensions;
 using Application.Interfaces;
-using Microsoft.EntityFrameworkCore;
 
 namespace Application.Data.Models;
 
 [Table("Windows")]
-[PrimaryKey(nameof(Id))]
 public class Window : IEntity<Window>
 {
     #region Data Member

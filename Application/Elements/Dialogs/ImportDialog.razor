@@ -124,7 +124,7 @@
         {
             _error = exception.Message;
         }
-        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        catch (Exception exception) when (exception is JSException or Application.Data.Exceptions.DatabaseException)
         {
             _error = "The import could not be saved. Your library was unchanged.";
         }

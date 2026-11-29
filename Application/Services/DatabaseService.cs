@@ -22,7 +22,7 @@ public class DatabaseService : IDatabaseService
         await _migration.Value;
         await using var context = await _factory.CreateDbContextAsync();
         AddSessions(context, sessions);
-        await context.SaveChangesAsync();
+        await SaveLibraryChangesAsync(context);
     }
 
     public async Task<List<Session>> RestoreSessionsAsync(IReadOnlyList<Session> sessions)
@@ -39,9 +39,21 @@ public class DatabaseService : IDatabaseService
             restored.AddRange(batch.Where(session => !existing.Contains(session.RestoreKey)));
         }
         AddSessions(context, restored);
-        await context.SaveChangesAsync();
+        await SaveLibraryChangesAsync(context);
         await transaction.CommitAsync();
         return restored;
+    }
+
+    private static async Task SaveLibraryChangesAsync(RootContext context)
+    {
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException exception)
+        {
+            throw new DatabaseException("Could not update the library.", exception);
+        }
     }
 
     private static void AddSessions(RootContext context, IReadOnlyList<Session> sessions)
