@@ -1,5 +1,22 @@
 # BlazorBuddy
 
-## Setup
+BlazorBuddy stores browser tab collections and imported session history in a local SQLite library. Starting the app applies its database migrations.
 
-Run `dotnet ef database update --context "RootContext"` under the /Application folder
+## Transfer a Session Buddy library
+
+Select **Import** in the toolbar to select a file or paste text. BlazorBuddy accepts Session Buddy 4.1.2 collection JSON and backup records, legacy session JSON, Session Buddy collection CSV, and text containing HTTP or HTTPS links. Imports add entries to the existing library. Repeated imports can add duplicates.
+
+**Export** downloads collection JSON with titles, folders, links and pinned state. **Back up** downloads a Session Buddy-compatible backup containing collections and history. Use **Restore backup** to add entries from that file, a Session Buddy backup, or an older BlazorBuddy backup. Repeating a restore skips entries already restored from that backup.
+
+## Connect Chromium
+
+Use Chrome or a Chromium browser that supports Manifest V3 and extension messaging.
+
+1. Open the browser's extensions page, enable developer mode, and choose **Load unpacked**. Select the repository's [BrowserCompanion](BrowserCompanion) folder.
+2. Open the **BlazorBuddy Browser Companion** toolbar popup. Set the displayed environment variables for the local BlazorBuddy process before starting it. In PowerShell, use `$env:BrowserCompanion__ExtensionId = '<extension id>'` and `$env:BrowserCompanion__PairingCode = '<pairing code>'`. Keep the pairing code private.
+3. Open BlazorBuddy on localhost or 127.0.0.1 in the same browser profile. Select **Refresh browser tabs** to capture the current windows, then **Save** to create a collection.
+4. Select a saved collection and use **Open** to restore its HTTP and HTTPS links into separate windows, one new window, or the current window. Restoring private windows requires the browser's **Allow in incognito** permission for the companion.
+
+The companion popup lets you configure the maximum snapshot count, maximum age in days, and periodic capture interval. It defaults to 100 snapshots, 30 days, and a one-minute interval. A 16 MiB limit also applies. It records on browser startup, URL or pin changes, and the configured alarm. Refreshing the library applies age and count limits to synced automatic snapshots. After a crash or restart, refresh browser tabs to sync the retained snapshots. Open **Previous Sessions** and choose a snapshot to restore. Incognito and loopback tabs are excluded from automatic snapshots.
+
+Saved collections can be pinned, color-coded, and deduplicated. Use the folder and link move buttons to change manual order. Clear any search and choose **Manual order** to bring back the link move buttons after sorting. The toolbar export picker offers JSON, CSV, HTML, Markdown, URL lists, title/URL pairs, and grouped text.

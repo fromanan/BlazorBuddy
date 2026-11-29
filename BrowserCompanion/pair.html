@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Connect to BlazorBuddy</title></head>
+<body style="width: 330px; padding: 12px; font: 14px system-ui">
+  <h1 style="font-size: 18px">Connect to BlazorBuddy</h1>
+  <p>Set these environment variables for your local BlazorBuddy process.</p>
+  <label for="connection">Connection settings</label>
+  <textarea id="connection" readonly rows="5" style="width: 100%; box-sizing: border-box"></textarea>
+  <p>Keep the pairing code private. The companion records regular browser windows locally for recovery. Private windows are excluded.</p>
+  <form id="history-settings">
+    <h2 style="font-size: 16px">Snapshot retention</h2>
+    <p><label>Maximum snapshots <input name="maxSnapshots" type="number" min="1" max="500" required></label></p>
+    <p><label>Keep for days <input name="maxAgeDays" type="number" min="1" max="365" required></label></p>
+    <p><label>Snapshot interval in minutes <input name="intervalMinutes" type="number" min="1" max="60" required></label></p>
+    <button type="submit" disabled>Save history settings</button>
+    <p role="status" id="history-status"></p>
+  </form>
+  <script src="pair.js"></script>
+</body>
+</html>

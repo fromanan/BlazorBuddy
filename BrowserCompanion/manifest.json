@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "BlazorBuddy Browser Companion",
+  "version": "1.0.0",
+  "description": "Connect a local BlazorBuddy instance to your browser windows and tabs.",
+  "permissions": ["tabs", "storage", "alarms", "unlimitedStorage"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "pair.html" },
+  "externally_connectable": {
+    "matches": ["http://localhost/*", "https://localhost/*", "http://127.0.0.1/*", "https://127.0.0.1/*"]
+  }
+}
