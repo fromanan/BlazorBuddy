@@ -80,7 +80,69 @@
         }
     };
 
+    let stopWatchingTabs;
+
+    function watchTabs(receiver) {
+        stopWatchingTabs?.();
+        let stopped = false;
+        let refreshing = false;
+        let pending = false;
+        let timer;
+
+        async function refresh() {
+            timer = undefined;
+            if (stopped || refreshing || !pending) return;
+
+            pending = false;
+            refreshing = true;
+            try {
+                await receiver.invokeMethodAsync("RefreshOpenTabs");
+            } catch (error) {
+                if (!stopped) console.error("Could not refresh BlazorBuddy open tabs.", error);
+            } finally {
+                refreshing = false;
+                if (pending && !stopped) schedule();
+            }
+        }
+
+        function schedule() {
+            pending = true;
+            if (!refreshing && timer === undefined)
+                timer = setTimeout(refresh, 75);
+        }
+
+        function onUpdated(_id, changes) {
+            if (["url", "title", "pinned", "groupId", "status"].some(key => key in changes))
+                schedule();
+        }
+
+        const subscriptions = [
+            [chrome.tabs.onUpdated, onUpdated],
+            ...[
+                chrome.tabs.onCreated, chrome.tabs.onRemoved, chrome.tabs.onMoved,
+                chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabs.onReplaced,
+                chrome.tabs.onActivated, chrome.windows.onFocusChanged,
+                chrome.tabGroups.onCreated, chrome.tabGroups.onUpdated, chrome.tabGroups.onRemoved
+            ].map(event => [event, schedule])
+        ];
+        for (const [event, listener] of subscriptions)
+            event.addListener(listener);
+        stopWatchingTabs = () => {
+            stopped = true;
+            clearTimeout(timer);
+            for (const [event, listener] of subscriptions)
+                event.removeListener(listener);
+        };
+        pending = true;
+        void refresh();
+    }
+
     window.blazorBuddyExtension = {
+        watchTabs,
+        unwatchTabs() {
+            stopWatchingTabs?.();
+            stopWatchingTabs = undefined;
+        },
         async send(request) {
             const response = await chrome.runtime.sendMessage(request);
             if (response?.error) throw new Error(response.error);

@@ -1,0 +1,35 @@
+@inject IJSRuntime JS
+@inject IBrowserService BrowserService
+@inject ISessionService SessionService
+@implements IDisposable
+
+<App />
+
+@code {
+    private DotNetObjectReference<ExtensionApp>? _reference;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        _reference = DotNetObjectReference.Create(this);
+        ((IJSInProcessRuntime)JS).InvokeVoid("blazorBuddyExtension.watchTabs", _reference);
+    }
+
+    [JSInvokable]
+    public async Task RefreshOpenTabs()
+    {
+        var windows = await BrowserService.CaptureAsync();
+        if (_reference is not null)
+            SessionService.SetCurrentWindows(windows);
+    }
+
+    public void Dispose()
+    {
+        if (_reference is null) return;
+
+        ((IJSInProcessRuntime)JS).InvokeVoid("blazorBuddyExtension.unwatchTabs");
+        _reference.Dispose();
+        _reference = null;
+    }
+}
