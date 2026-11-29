@@ -66,6 +66,7 @@ public interface ISessionService : IUpdateTrigger
     Task SaveCurrentSession(string? name = null);
 
     Task<int> ImportSession(string fileContents, bool? titleUrlPairs = null, bool backupOnly = false);
+    Task<int> RestoreAutomaticBackupAsync(int version);
     
     RenderFragment RenderSessionGroup(SessionType type);
 

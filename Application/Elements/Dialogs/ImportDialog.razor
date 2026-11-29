@@ -5,6 +5,10 @@
 
 <Dialog Visible="@IsOpen" VisibleChanged="OnDialogVisibilityChanged" Id="@Id" Title="@(IsRestore ? "Restore backup" : "Import collections")">
     <BodyContent>
+        @if (IsRestore)
+        {
+            <AutomaticBackupRestore />
+        }
         <div class="flex-fill">
             <label for="@Id-file-contents">@(IsRestore ? "Paste backup JSON" : "Paste JSON or links")</label>
             <textarea class="import-text" id="@Id-file-contents" @ref="_textarea" disabled="@(_busy || _fileContents is not null)" spellcheck="false" rows="10"></textarea>

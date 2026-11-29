@@ -6,7 +6,7 @@ using Microsoft.JSInterop;
 
 namespace Application.Services;
 
-public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService
+public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService, IAutomaticLibraryBackups
 {
     private Task<LibraryState> ReadAsync() => js.InvokeAsync<LibraryState>("blazorBuddyLibrary.read").AsTask();
 
@@ -51,6 +51,39 @@ public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService
         }
         return restored;
     });
+
+    public Task<AutomaticLibraryBackup[]> ListBackupsAsync() =>
+        js.InvokeAsync<AutomaticLibraryBackup[]>("blazorBuddyLibrary.listBackups").AsTask();
+
+    public async Task<List<Session>> RestoreBackupAsync(int version)
+    {
+        var backup = await js.InvokeAsync<List<Session>?>("blazorBuddyLibrary.readBackup", version);
+        if (backup is null)
+            throw new DatabaseException("This automatic backup has expired. Refresh the backup list.");
+
+        return await ChangeAsync(state =>
+        {
+            var ids = state.Sessions.Select(session => session.BackupId).ToHashSet();
+            var restoreKeys = state.Sessions.Select(session => session.RestoreKey).OfType<string>().ToHashSet();
+            var sourceKeys = state.Sessions.Select(session => session.SourceKey).OfType<string>().ToHashSet();
+            var restored = new List<Session>();
+            foreach (var session in backup)
+            {
+                if (session.SessionType is SessionType.Current or SessionType.DeletedHistory ||
+                    ids.Contains(session.BackupId) ||
+                    (session.RestoreKey is not null && restoreKeys.Contains(session.RestoreKey)) ||
+                    (session.SourceKey is not null && sourceKeys.Contains(session.SourceKey)))
+                    continue;
+
+                Add(state, session);
+                restored.Add(session);
+                ids.Add(session.BackupId);
+                if (session.RestoreKey is not null) restoreKeys.Add(session.RestoreKey);
+                if (session.SourceKey is not null) sourceKeys.Add(session.SourceKey);
+            }
+            return restored;
+        });
+    }
 
     public Task<List<Session>> GetSessionsAsync() => ReadSessionsAsync(includeDeletedCollections: false);
 

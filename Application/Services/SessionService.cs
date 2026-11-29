@@ -301,6 +301,21 @@ public class SessionService : ISessionService
             sessions = await _databaseService.RestoreSessionsAsync(sessions);
         else
             await _databaseService.AddSessionsAsync(sessions);
+        return RegisterRestoredSessions(sessions);
+    }
+
+    public async Task<int> RestoreAutomaticBackupAsync(int version)
+    {
+        if (_initialization is null)
+            throw new InvalidOperationException("The library is still loading.");
+        await _initialization;
+        if (_databaseService is not IAutomaticLibraryBackups backups)
+            throw new InvalidOperationException("Automatic library backups are unavailable.");
+        return RegisterRestoredSessions(await backups.RestoreBackupAsync(version));
+    }
+
+    private int RegisterRestoredSessions(IReadOnlyList<Session> sessions)
+    {
         var visibleSessions = sessions.Where(session => session.SessionType != SessionType.DeletedCollection).ToList();
         foreach (var session in visibleSessions)
             RegisterSession(session);

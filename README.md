@@ -20,6 +20,11 @@ In **Current Session**, use **Focus** or **Close** on a captured tab. **Save and
 
 Move an existing library to the extension using **Back up** and **Restore backup**. The server app keeps its SQLite library and applies its database migrations at startup.
 
+The standalone extension keeps up to three automatic library backups in the current browser profile, with a combined
+32 MiB storage limit. Open **Restore backup → Automatic backups** to restore missing collections, history, and deleted
+collections from a retained version. Restore keeps existing entries. Use a downloaded backup when moving to another
+profile or recovering after the browser profile's extension data has been removed.
+
 The Blazor Server host also targets .NET 10 and uses the shared MudBlazor UI.
 
 ## Transfer a Session Buddy library
