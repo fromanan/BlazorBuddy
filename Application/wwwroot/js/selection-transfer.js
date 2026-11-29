@@ -18,6 +18,16 @@ export function copyText(contents) {
     return navigator.clipboard.writeText(contents);
 }
 
+export function afterPaint() {
+    return new Promise(resolve => {
+        const fallback = setTimeout(resolve, 100);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            clearTimeout(fallback);
+            resolve();
+        }));
+    });
+}
+
 export async function writeExport(destination, name, contents, mime) {
     if (destination === "clipboard") {
         await copyText(contents);

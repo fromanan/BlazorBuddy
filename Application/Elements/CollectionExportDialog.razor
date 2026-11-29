@@ -4,9 +4,14 @@
 <MudDialog Visible="@Visible" VisibleChanged="@VisibleChanged">
     <TitleContent>Export collections</TitleContent>
     <DialogContent>
-        @if (_collections is null)
+        @if (_loadError is not null)
         {
-            <p role="status">Loading collections…</p>
+            <p role="alert">@_loadError</p>
+            <MudButton Size="Size.Small" OnClick="LoadCollectionsAsync">Retry</MudButton>
+        }
+        else if (_collections is null)
+        {
+            <LoadingSkeleton Label="Loading collections…" />
         }
         else if (_collections.Count == 0)
         {
@@ -33,9 +38,9 @@
                     <MudSelectItem T="string" Value="@format">@label</MudSelectItem>
                 }
             </MudSelect>
-            @if (_status is not null)
+            @if (_busy || _status is not null)
             {
-                <p role="status">@_status</p>
+                <p role="status">@(_busy ? "Exporting collections…" : _status)</p>
             }
         }
     </DialogContent>
@@ -59,6 +64,9 @@
     private string FormatLabel(string? format) =>
         Formats.FirstOrDefault(item => item.Format == format).Label ?? string.Empty;
     private string? _status;
+    private string? _loadError;
+    private int _loadVersion;
+    private bool _loading;
     private bool _busy;
     private bool Disabled => _busy || _selected.Count == 0;
 
@@ -67,14 +75,37 @@
         if (!Visible)
         {
             _collections = null;
+            _loadError = null;
+            _loading = false;
+            _loadVersion++;
             return;
         }
-        if (_collections is not null) return;
+        if (_collections is null && _loadError is null) await LoadCollectionsAsync();
+    }
+
+    private async Task LoadCollectionsAsync()
+    {
+        if (_loading || !Visible) return;
+        _loading = true;
+        var version = ++_loadVersion;
         _selected.Clear();
         _status = null;
-        _collections = (await Database.GetSessionsAsync())
-            .Where(session => session.SessionType is SessionType.Saved or SessionType.Updated)
-            .OrderBy(session => session.Created ?? session.LastChange).ToList();
+        _loadError = null;
+        try
+        {
+            var sessions = await Database.GetSessionsAsync();
+            if (version != _loadVersion) return;
+            _collections = sessions.Where(session => session.SessionType is SessionType.Saved or SessionType.Updated)
+                .OrderBy(session => session.Created ?? session.LastChange).ToList();
+        }
+        catch (Exception exception) when (exception is JSException or Application.Data.Exceptions.DatabaseException)
+        {
+            if (version == _loadVersion) _loadError = "Collections could not be loaded.";
+        }
+        finally
+        {
+            if (version == _loadVersion) _loading = false;
+        }
     }
 
     private void SelectAll()

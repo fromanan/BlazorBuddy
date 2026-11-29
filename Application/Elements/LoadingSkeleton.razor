@@ -1,0 +1,16 @@
+<div role="status">
+    <span class="workspace-loading-label">@Label</span>
+    <MudStack Spacing="2" aria-hidden="true">
+        @for (var row = 0; row < Rows; row++)
+        {
+            <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="MudBlazor.Animation.Wave"
+                         Width="@(row % 2 == 0 ? "min(24rem, 90%)" : "min(18rem, 72%)")"
+                         Height="1.5rem" Class="workspace-skeleton" />
+        }
+    </MudStack>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter] public int Rows { get; set; } = 3;
+}

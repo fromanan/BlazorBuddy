@@ -9,7 +9,7 @@
         {
             <AutomaticBackupRestore />
         }
-        <div class="flex-fill">
+        <div>
             <label for="@Id-file-contents">@(IsRestore ? "Paste backup JSON" : "Paste JSON or links")</label>
             <textarea class="import-text" id="@Id-file-contents" @ref="_textarea" disabled="@(_busy || _fileContents is not null)" spellcheck="false" rows="10"></textarea>
             @if (!IsRestore)
@@ -27,7 +27,11 @@
             @if (!IsRestore)
             {
                 <MudButton Size="Size.Small" Disabled="@_busy" OnClick="PreviewAsync">Preview import</MudButton>
-                @if (_preview is not null)
+                @if (_previewing)
+                {
+                    <LoadingSkeleton Label="Preparing import preview…" Rows="2" />
+                }
+                else if (_preview is not null)
                 {
                     <p role="status">@_preview</p>
                 }
@@ -40,6 +44,10 @@
             @if (_result is not null)
             {
                 <p role="status">@_result</p>
+            }
+            @if (_busyStatus is not null)
+            {
+                <p role="status">@_busyStatus</p>
             }
             @if (_error is not null)
             {
@@ -63,6 +71,8 @@
     private string? _fileName;
     private string? _error;
     private bool _busy;
+    private bool _previewing;
+    private string? _busyStatus;
     private string? _result;
     private bool IsRestore => Id == DialogId.Restore;
     private string FileInputId => Id + "-source-file";
@@ -78,24 +88,41 @@
         await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/selection-transfer.js");
     }
 
-    private void ChangeFormat(string value)
+    private Task ChangeFormat(string value)
     {
         _format = value;
         _preview = null;
-        if (!IsRestore && _fileContents is { } contents)
-            Preview(contents);
+        return !IsRestore && _fileContents is not null ? PreviewAsync() : Task.CompletedTask;
     }
 
     private async Task PreviewAsync()
     {
+        if (_busy) return;
+        _busy = _previewing = true;
         try
         {
+            await PaintPreviewAsync();
             Preview(_fileContents ?? await ReadPastedTextAsync());
         }
         catch (ArgumentOutOfRangeException)
         {
             _preview = "Pasted text must be 25 MiB or smaller.";
         }
+        catch (JSException)
+        {
+            _preview = "The import preview could not be prepared.";
+        }
+        finally
+        {
+            _busy = _previewing = false;
+        }
+    }
+
+    private async Task PaintPreviewAsync()
+    {
+        StateHasChanged();
+        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/selection-transfer.js");
+        await module.InvokeVoidAsync("afterPaint");
     }
 
     private void Preview(string contents)
@@ -126,24 +153,30 @@
 
     private async Task ReadFileAsync(InputFileChangeEventArgs args)
     {
+        if (_busy) return;
         _error = null;
         _result = null;
         _busy = true;
+        _previewing = !IsRestore;
+        _busyStatus = IsRestore ? "Reading backup file…" : null;
         ClearFile();
         try
         {
+            if (_previewing) await PaintPreviewAsync();
+            else StateHasChanged();
             using var reader = new StreamReader(args.File.OpenReadStream(MaxFileBytes));
             _fileContents = await reader.ReadToEndAsync();
             _fileName = args.File.Name;
             if (!IsRestore) Preview(_fileContents);
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or JSException)
         {
             _error = "The file could not be read. Select a text file up to 25 MiB.";
         }
         finally
         {
-            _busy = false;
+            _busy = _previewing = false;
+            _busyStatus = null;
         }
     }
 
@@ -168,8 +201,10 @@
             return;
 
         _busy = true;
+        _busyStatus = IsRestore ? "Restoring backup…" : "Importing collections…";
         _error = null;
         _result = null;
+        StateHasChanged();
         try
         {
             var added = await SessionService.ImportSession(_fileContents ?? await ReadPastedTextAsync(), TitleUrlPairs, IsRestore);
@@ -201,6 +236,7 @@
         finally
         {
             _busy = false;
+            _busyStatus = null;
         }
     }
 }

@@ -6,7 +6,11 @@
     <details>
         <summary>Automatic backups</summary>
         <MudButton Size="Size.Small" Disabled="@_busy" OnClick="LoadAsync">Show local backups</MudButton>
-        @if (_backups is { Length: 0 })
+        @if (_loading)
+        {
+            <LoadingSkeleton Label="Loading automatic backups…" Rows="2" />
+        }
+        else if (_backups is { Length: 0 })
         {
             <p>No automatic backups are available yet.</p>
         }
@@ -19,7 +23,7 @@
                     <MudSelectItem T="int" Value="@backup.Version">@BackupLabel(backup.Version)</MudSelectItem>
                 }
             </MudSelect>
-            <MudButton Size="Size.Small" Disabled="@_busy" OnClick="RestoreAsync">Restore selected automatic backup</MudButton>
+            <MudButton Size="Size.Small" Disabled="@_busy" OnClick="RestoreAsync">@(_busy ? "Restoring backup…" : "Restore selected automatic backup")</MudButton>
         }
         @if (_status is not null)
         {
@@ -32,6 +36,7 @@
     private AutomaticLibraryBackup[]? _backups;
     private int _selectedVersion;
     private bool _busy;
+    private bool _loading;
 
     private string BackupLabel(int version) => _backups?.FirstOrDefault(backup => backup.Version == version) is { } backup
         ? $"{backup.Created.ToLocalTime():g} · {backup.Count} entries"
@@ -41,11 +46,17 @@
     private async Task LoadAsync()
     {
         if (Database is not IAutomaticLibraryBackups backups) return;
-        await RunAsync(async () =>
+        if (_busy) return;
+        _loading = true;
+        try
         {
-            _backups = await backups.ListBackupsAsync();
-            _selectedVersion = _backups.FirstOrDefault()?.Version ?? 0;
-        });
+            await RunAsync(async () =>
+            {
+                _backups = await backups.ListBackupsAsync();
+                _selectedVersion = _backups.FirstOrDefault()?.Version ?? 0;
+            });
+        }
+        finally { _loading = false; }
     }
 
     private Task RestoreAsync() => RunAsync(async () =>
