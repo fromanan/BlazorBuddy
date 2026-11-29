@@ -123,7 +123,7 @@ public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService, IAutomat
         if (session is null)
             return null;
         edit(session);
-        session.LastChange = DateTime.UtcNow;
+        UpdateCollection(state, session);
         return session;
     });
 
@@ -142,6 +142,22 @@ public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService, IAutomat
         return true;
     });
 
+    public Task<(Session Source, Session Destination)?> EditCollectionsAsync(
+        int sourceId, int destinationId, Action<Session, Session> edit) =>
+        ChangeAsync<(Session Source, Session Destination)?>(state =>
+        {
+            if (sourceId == destinationId) return null;
+            var source = state.Sessions.Find(session => session.Id == sourceId &&
+                session.SessionType is SessionType.Saved or SessionType.Updated);
+            var destination = state.Sessions.Find(session => session.Id == destinationId &&
+                session.SessionType is SessionType.Saved or SessionType.Updated);
+            if (source is null || destination is null) return null;
+            edit(source, destination);
+            UpdateCollection(state, source);
+            UpdateCollection(state, destination);
+            return (source, destination);
+        });
+
     public async Task<List<Session>> GetDeletedCollectionsAsync() => (await ReadAsync()).Sessions
         .Where(session => session.SessionType == SessionType.DeletedCollection).ToList();
 
@@ -151,6 +167,21 @@ public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService, IAutomat
         if (session is not null) session.SessionType = SessionType.Saved;
         return session;
     });
+
+    private static void UpdateCollection(LibraryState state, Session collection)
+    {
+        collection.LastChange = DateTime.UtcNow;
+        foreach (var folder in collection.Windows)
+        {
+            if (folder.Id <= 0) folder.Id = state.NextId++;
+            folder.SessionId = collection.Id;
+            foreach (var link in folder.Tabs)
+            {
+                if (link.Id <= 0) link.Id = state.NextId++;
+                link.WindowId = folder.Id;
+            }
+        }
+    }
 
     private static void Add(LibraryState state, Session session)
     {

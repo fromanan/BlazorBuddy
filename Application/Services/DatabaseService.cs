@@ -155,6 +155,33 @@ public class DatabaseService : IDatabaseService
         await context.SaveChangesAsync();
     }
 
+    public async Task<(Session Source, Session Destination)?> EditCollectionsAsync(
+        int sourceId, int destinationId, Action<Session, Session> edit)
+    {
+        if (sourceId == destinationId) return null;
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var collections = await context.Sessions
+            .Where(session => (session.Id == sourceId || session.Id == destinationId) &&
+                (session.SessionType == SessionType.Saved || session.SessionType == SessionType.Updated))
+            .Include(session => session.Windows.OrderBy(window => window.SortPosition).ThenBy(window => window.Id))
+            .ThenInclude(window => window.Tabs.OrderBy(tab => tab.SortPosition).ThenBy(tab => tab.Id))
+            .AsSplitQuery().ToListAsync();
+        if (collections.Count != 2) return null;
+        var source = collections.Single(session => session.Id == sourceId);
+        var destination = collections.Single(session => session.Id == destinationId);
+        edit(source, destination);
+        foreach (var collection in collections)
+        {
+            NormalizeOrder(collection);
+            collection.LastChange = DateTime.UtcNow;
+        }
+        await SaveLibraryChangesAsync(context);
+        await transaction.CommitAsync();
+        return (source, destination);
+    }
+
     public async Task<List<Session>> GetDeletedCollectionsAsync()
     {
         await _migration.Value;
