@@ -36,9 +36,9 @@ async function requestClose(portFile) {
     }
 }
 
-async function closeBrowser(child, closed, portFile) {
+async function closeBrowser(child, closed, portFile, abrupt = false) {
     const isRunning = () => child.pid && child.exitCode === null && child.signalCode === null;
-    if (isRunning()) {
+    if (!abrupt && isRunning()) {
         try {
             await requestClose(portFile);
             if (await waitForClose(closed)) return;
@@ -64,8 +64,12 @@ async function closeBrowser(child, closed, portFile) {
 }
 
 // Keep startup checks and test assertions inside run so either can fail safely.
-async function withBrowser({ executable, artifactRoot, args = [], onStderr }, run) {
-    const profile = await mkdtemp(path.join(path.resolve(artifactRoot), "browser-profile-"));
+async function withBrowser(options, run) {
+    const profile = await mkdtemp(path.join(path.resolve(options.artifactRoot), "browser-profile-"));
+    return runBrowser(options, profile, run);
+}
+
+async function runBrowser({ executable, args = [], onStderr }, profile, run) {
     const portFile = path.join(profile, "DevToolsActivePort");
     const child = spawn(executable, [
         `--user-data-dir=${profile}`, "--remote-debugging-port=0", ...args,
@@ -78,7 +82,14 @@ async function withBrowser({ executable, artifactRoot, args = [], onStderr }, ru
     });
     try {
         await started;
-        return await run({ profile, portFile });
+        let restarted = false;
+        const restartAfterCrash = async next => {
+            if (restarted) throw new Error("This browser run already restarted");
+            restarted = true;
+            await closeBrowser(child, closed, portFile, true);
+            return runBrowser({ executable, args, onStderr }, profile, next);
+        };
+        return await run({ profile, portFile, restartAfterCrash });
     } finally {
         await closeBrowser(child, closed, portFile);
     }
