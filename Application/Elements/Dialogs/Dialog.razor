@@ -1,184 +1,75 @@
-﻿<dialog id="@Id">
-    @* ReSharper disable once Html.AttributeValueNotResolved *@
-    <form id="@Id-form" method="dialog">
-        <div id="@Id-header" class="dialog-header flex-parent">
-            <legend class="flex-child-text">@Title</legend>
-            <FlexSpacer/>
-            <IconButton IconOnly="true" Class="dialog-close"/>
-        </div>
-        <div id="@Id-body" class="dialog-body flex-parent">
-            @BodyContent
-        </div>
-        <div id="@Id-footer" class="dialog-footer flex-parent">
-            @FooterContent
-        </div>
-    </form>
-</dialog>
+<MudDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Options="@Options">
+    <TitleContent>@Title</TitleContent>
+    <DialogContent>@BodyContent</DialogContent>
+    <DialogActions>@FooterContent</DialogActions>
+</MudDialog>
 
-@code
-{
-    #region Injected
-
-    [Inject]
-    private IJSRuntime JsRuntime { get; set; } = null!;
-
-    #endregion
-
-    #region Parameters
-
-    [Parameter]
-    public required string Id { get; set; }
-    
-    [Parameter]
-    public required string Title { get; set; }
-    
-    [Parameter]
-    public RenderFragment? BodyContent { get; set; }
-    
-    [Parameter]
-    public RenderFragment? FooterContent { get; set; }
-
-    #endregion
-
-    #region Data Members
-
-    private DialogElement _dialogElement = null!;
-    
-    // TODO: Create timeout for modals
-
-    private CancellationTokenSource _tokenSource = new();
-
-    private TaskCompletionSource<bool> _completionSource = new();
-
-    #endregion
-
-    #region Properties
-
-    private Action<bool, object?>? ModalResultCallback { get; set; }
-
-    #endregion
-
-    #region Overrides
-
-    protected override void OnInitialized()
+@code {
+    private static readonly DialogOptions Options = new()
     {
-        _dialogElement = new DialogElement(JsRuntime, Id);
-    }
+        CloseButton = true,
+        CloseOnEscapeKey = true,
+        BackdropClick = false,
+        FullWidth = true,
+        MaxWidth = MaxWidth.Small
+    };
 
-    #endregion
+    [Parameter] public required string Id { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public RenderFragment? BodyContent { get; set; }
+    [Parameter] public RenderFragment? FooterContent { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
 
-    #region Public
+    protected bool IsOpen => _completion is not null;
 
-    public async Task<bool> OpenModalAsync(Action<bool, object?>? callback = null)
+    private TaskCompletionSource<bool>? _completion;
+    private Func<bool, object?, Task>? _callback;
+
+    public Task<bool> OpenModalAsync(Action<bool, object?>? callback = null) =>
+        OpenModalAsync((success, result) =>
+        {
+            callback?.Invoke(success, result);
+            return Task.CompletedTask;
+        });
+
+    public async Task<bool> OpenModalAsync(Func<bool, object?, Task> callback)
     {
-        _completionSource = new TaskCompletionSource<bool>(_tokenSource);
+        if (IsOpen)
+            return false;
 
-        await _dialogElement.OpenDialogAsync();
-        
-        ModalResultCallback = _AsyncCallback;
-        
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _completion = completion;
+        _callback = callback;
         await InvokeAsync(StateHasChanged);
-        
-        return await _completionSource.Task;
+        return await completion.Task;
+    }
 
-        async void _AsyncCallback(bool success, object? result)
+    public void OpenModal(Action<bool, object?>? callback = null) => _ = OpenModalAsync(callback);
+
+    protected async Task CloseModal(bool success = false)
+    {
+        if (_completion is not { } completion)
+            return;
+
+        var callback = _callback;
+        _completion = null;
+        _callback = null;
+        try
         {
-            if (!success)
-            {
-                _completionSource.TrySetCanceled(_tokenSource.Token);
-            }
-            else
-            {
-                _completionSource.TrySetResult(success);
-            }
-            
-            if (ModalResultCallback is not null && callback is not null)
-            {
-                await Task.Run(() => callback.Invoke(success, result ?? (success ? GetDialogResult() : null)));
-            }
+            await InvokeAsync(StateHasChanged);
+            if (callback is not null)
+                await callback(success, success ? GetDialogResult() : null);
+
+            completion.TrySetResult(success);
         }
-    }
-    
-    public async Task<bool> OpenModalAsync(Func<bool, object?, Task> asyncCallback)
-    {
-        _completionSource = new TaskCompletionSource<bool>(_tokenSource);
-
-        await _dialogElement.OpenDialogAsync();
-        
-        ModalResultCallback = _AsyncCallback;
-        
-        await InvokeAsync(StateHasChanged);
-        
-        return await _completionSource.Task;
-
-        async void _AsyncCallback(bool success, object? result)
+        catch (Exception exception)
         {
-            if (!success)
-            {
-                _completionSource.TrySetCanceled(_tokenSource.Token);
-            }
-            else
-            {
-                _completionSource.TrySetResult(success);
-            }
-            
-            if (ModalResultCallback is not null)
-            {
-                await asyncCallback.Invoke(success, result ?? (success ? GetDialogResult() : null));
-            }
-        }
-    }
-    
-    public void OpenModal(Action<bool, object?>? callback = null)
-    {
-        _dialogElement.OpenDialog();
-        
-        ModalResultCallback = callback;
-        
-        InvokeAsync(StateHasChanged);
-    }
-
-    #endregion
-
-    #region Protected Methods
-    
-    // Passing result lets us manually override a result, if needed by a handler
-    protected async Task CloseModal(bool success = false, object? result = null)
-    {
-        await _dialogElement.CloseDialogAsync();
-
-        if (ModalResultCallback is not null)
-        {
-            await Task.Run(() => ModalResultCallback?.Invoke(success, result ?? (success ? GetDialogResult() : null)));
-        }
-        
-        await InvokeAsync(StateHasChanged);
-    }
-
-    protected async Task CancelDialog()
-    {
-        await CloseModal();
-    }
-
-    protected virtual object? GetDialogResult()
-    {
-        return null;
-    }
-
-    protected virtual async Task OnKeyDown(KeyboardEventArgs args)
-    {
-        switch (args.Key)
-        {
-            case KeyCode.ENTER:
-            case KeyCode.ACCEPT:
-                await CloseModal(true);
-                break;
-            case KeyCode.ESCAPE:
-            case KeyCode.CANCEL:
-                await CancelDialog();
-                break;
+            completion.TrySetException(exception);
         }
     }
 
-    #endregion
+    protected Task OnDialogVisibilityChanged(bool visible) => visible ? Task.CompletedTask : CancelDialog();
+    protected Task CancelDialog() => CloseModal();
+    protected virtual object? GetDialogResult() => null;
 }

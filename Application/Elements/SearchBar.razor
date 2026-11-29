@@ -1,6 +1,4 @@
-﻿<input class="search-bar search-icon" type="search" placeholder="@Placeholder" aria-label="@Placeholder" @oninput="OnInput">
-
-<div class="search-cancel"></div>
+﻿<MudTextField T="string" Placeholder="@Placeholder" aria-label="@Placeholder" ValueChanged="QueryChanged" Immediate="true" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
 
 @code
 {
@@ -11,8 +9,6 @@
 
     [Parameter]
     public EventCallback<string?> QueryChanged { get; set; }
-
-    private Task OnInput(ChangeEventArgs args) => QueryChanged.InvokeAsync(args.Value?.ToString());
 
     #endregion
 }

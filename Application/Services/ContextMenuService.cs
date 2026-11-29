@@ -19,7 +19,6 @@ public class ContextMenuService : IContextMenuService
         _ContextMenuFragments = new()
         {
             { ContextMenuId.MAIN, RenderMenu<MainMenu>(ContextMenuId.MAIN) },
-            { ContextMenuId.SETTINGS, RenderMenu<SettingsMenu>(ContextMenuId.SETTINGS) },
             { ContextMenuId.WINDOW, RenderMenu<WindowMenu>(ContextMenuId.WINDOW) },
             { ContextMenuId.OPEN, RenderMenu<OpenMenu>(ContextMenuId.OPEN) },
             { ContextMenuId.OPTIONS, RenderMenu<OptionsMenu>(ContextMenuId.OPTIONS) },

@@ -8,7 +8,7 @@
 
 <PageTitle>Blazor Buddy</PageTitle>
 
-<button type="button" @onclick="ToggleTrashAsync">@(_showTrash ? "Hide deleted collections" : "Deleted collections")</button>
+<MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ToggleTrashAsync">@(_showTrash ? "Hide deleted collections" : "Deleted collections")</MudButton>
 @if (_showTrash)
 {
     <section aria-label="Deleted collections">
@@ -20,7 +20,7 @@
         {
             <div @key="entry.Id">
                 <span>@(entry.Title ?? Session.DEFAULT_NAME)</span>
-                <button type="button" @onclick="() => RecoverAsync(entry.Id)">Recover collection</button>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => RecoverAsync(entry.Id)">Recover collection</MudButton>
             </div>
         }
     </section>

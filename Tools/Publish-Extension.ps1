@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch] $KeepExistingRollback)
 
 $ErrorActionPreference = 'Stop'
 $repository = Split-Path -Parent $PSScriptRoot
@@ -84,6 +84,9 @@ try {
     }
     Remove-Item -LiteralPath $resolved -Recurse -ErrorAction Stop
 
+    if ($KeepExistingRollback -and (Test-Path -LiteralPath $previous)) {
+        $previous = Join-Path $bin "published-previous-$([Guid]::NewGuid().ToString('N'))"
+    }
     if (Test-Path -LiteralPath $previous) {
         Assert-ManagedPackage $previous
         $resolved = (Resolve-Path -LiteralPath $previous).ProviderPath

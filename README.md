@@ -20,6 +20,8 @@ In **Current Session**, use **Focus** or **Close** on a captured tab. **Save and
 
 Move an existing library to the extension using **Back up** and **Restore backup**. The server app keeps its SQLite library and applies its database migrations at startup.
 
+The Blazor Server host also targets .NET 10 and uses the shared MudBlazor UI.
+
 ## Transfer a Session Buddy library
 
 Select **Import** in the toolbar to select a file or paste text. BlazorBuddy accepts Session Buddy 4.1.2 collection JSON and backup records, legacy session JSON, Session Buddy collection CSV, and text containing HTTP or HTTPS links. Imports add entries to the existing library. Repeated imports can add duplicates.

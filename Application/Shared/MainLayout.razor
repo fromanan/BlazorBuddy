@@ -1,11 +1,14 @@
 ﻿@inject IContextMenuService ContextMenuService
-@inject IDialogService DialogService
+@inject Application.Interfaces.IDialogService DialogService
 
 @inherits LayoutComponentBase
 
 <PageTitle>Application</PageTitle>
+<MudThemeProvider @ref="_themeProvider" @bind-IsDarkMode="_darkMode" />
+<MudPopoverProvider />
+<MudDialogProvider />
 
-<div id="dialogs" class="stretch">
+<div id="dialogs">
     @foreach (RenderFragment renderFragment in DialogService.RenderAllDialogs())
     {
         @renderFragment
@@ -25,12 +28,32 @@
     </div>
     
     <main>
-        <div class="nav-main navbar-dark top-row px-4">
+        <div class="nav-main top-row">
             <MainNavBar/>
         </div>
 
-        <article class="content px-4">
+        <article class="content">
             @Body
         </article>
     </main>
 </div>
+
+@code {
+    private MudThemeProvider _themeProvider = null!;
+    private bool _darkMode;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        _darkMode = await _themeProvider.GetSystemDarkModeAsync();
+        await _themeProvider.WatchSystemDarkModeAsync(OnSystemDarkModeChanged);
+        StateHasChanged();
+    }
+
+    private Task OnSystemDarkModeChanged(bool darkMode) => InvokeAsync(() =>
+    {
+        _darkMode = darkMode;
+        StateHasChanged();
+    });
+}

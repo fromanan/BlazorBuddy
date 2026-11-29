@@ -1,3 +1,4 @@
+using MudBlazor.Services;
 using Application;
 using Application.Interfaces;
 using Application.Services;
@@ -7,6 +8,7 @@ using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
+builder.Services.AddMudServices();
 builder.Services.AddBlazorContextMenu();
 builder.Services.AddScoped<IBrowserService, ExtensionBrowserService>();
 builder.Services.AddScoped<IDatabaseService, IndexedDbLibrary>();

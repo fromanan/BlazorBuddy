@@ -1,3 +1,4 @@
+using MudBlazor.Services;
 using Application.Data;
 using Application.Interfaces;
 using Application.Services;
@@ -7,6 +8,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddRazorPages();
 builder.Services.AddServerSideBlazor();
+builder.Services.AddMudServices();
 builder.Services.AddBlazorContextMenu();
 //builder.Services.AddControllers();
 //builder.Services.AddLogging();

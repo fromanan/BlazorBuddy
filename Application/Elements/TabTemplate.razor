@@ -7,8 +7,8 @@
     }
     @if (CanReorder)
     {
-        <button type="button" disabled="@(!CanMoveUp)" @onclick="() => MoveAction(-1)">Move link up</button>
-        <button type="button" disabled="@(!CanMoveDown)" @onclick="() => MoveAction(1)">Move link down</button>
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!CanMoveUp)" OnClick="() => MoveAction(-1)">Move link up</MudButton>
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@(!CanMoveDown)" OnClick="() => MoveAction(1)">Move link down</MudButton>
     }
     <div>
         @if (Application.Services.FileService.CanNavigate(Tab.Url))

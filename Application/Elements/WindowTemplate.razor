@@ -7,7 +7,7 @@
     <div>
         @if (CanControl)
         {
-            <button type="button" disabled="@_controlling" @onclick="SaveAndCloseAsync">Save and close window tabs</button>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_controlling" OnClick="SaveAndCloseAsync">Save and close window tabs</MudButton>
         }
         @if (_liveError is not null)
         {
@@ -22,8 +22,8 @@
         </ButtonWithMenu>
         @if (CanReorder)
         {
-            <button type="button" disabled="@IsFirstFolder" @onclick="() => MoveFolderAsync(-1)">Move folder up</button>
-            <button type="button" disabled="@IsLastFolder" @onclick="() => MoveFolderAsync(1)">Move folder down</button>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@IsFirstFolder" OnClick="() => MoveFolderAsync(-1)">Move folder up</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@IsLastFolder" OnClick="() => MoveFolderAsync(1)">Move folder down</MudButton>
         }
         <div class="window-counts">
             <Spacer/>
@@ -38,8 +38,8 @@
             @if (CanControl)
             {
                 <li>
-                    <button type="button" disabled="@_controlling" @onclick="() => FocusAsync(tab)">Focus @tab.Title</button>
-                    <button type="button" disabled="@_controlling" @onclick="() => ConfirmCloseAsync(tab)">Close @tab.Title</button>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_controlling" OnClick="() => FocusAsync(tab)">Focus @tab.Title</MudButton>
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_controlling" OnClick="() => ConfirmCloseAsync(tab)">Close @tab.Title</MudButton>
                 </li>
             }
             <TabTemplate @key="tab" Tab="@tab" CanEdit="@CanEdit" TabCloseAction="@OnTabCloseClicked"

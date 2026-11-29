@@ -6,7 +6,6 @@ public static class ContextMenuId
     
     public const string MAIN = "MainContextMenu";
     
-    public const string SETTINGS = "SettingsContextMenu";
 
     public const string SAVE = "SaveContextMenu";
     

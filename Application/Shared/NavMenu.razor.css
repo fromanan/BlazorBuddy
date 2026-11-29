@@ -1,4 +1,4 @@
-.navbar-toggler {
+.sidebar-controls ::deep .sidebar-toggle {
     background-color: rgba(255, 255, 255, 0.1);
 }
 
@@ -7,15 +7,27 @@
     background-color: rgba(0,0,0,0.4);
 }
 
-.navbar-brand {
-    font-size: 1.1rem;
+.sidebar-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+    width: 100%;
+    color: white;
 }
 
-.oi {
-    width: 2rem;
-    font-size: 1.1rem;
-    vertical-align: text-top;
-    top: -2px;
+.sidebar-controls ::deep .mud-input-root,
+.sidebar-controls ::deep .mud-icon-root,
+.sidebar-controls ::deep .mud-input-slot::placeholder {
+    color: inherit;
+}
+
+.session-navigation {
+    padding: 0 1rem;
+}
+
+.collapse {
+    display: none;
 }
 
 .nav-item {
@@ -51,7 +63,7 @@
 }
 
 @media (min-width: 641px) {
-    .navbar-toggler {
+    .sidebar-controls ::deep .sidebar-toggle {
         display: none;
     }
 

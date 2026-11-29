@@ -9,12 +9,13 @@
     <PublishTrimmed>false</PublishTrimmed>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="MudBlazor" Version="9.10.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.13" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.0.13" />
     <Reference Include="BlazorContextMenu">
       <HintPath>../Application/vendor/BlazorContextMenu/BlazorContextMenu.dll</HintPath>
     </Reference>
-    <Compile Include="../Application/Data/Constants/*.cs;../Application/Data/Models/*.cs;../Application/Data/Enums/*.cs;../Application/Data/Exceptions/*.cs;../Application/Data/Libraries/Utils.cs;../Application/Data/DialogElement.cs;../Application/Extensions/*.cs;../Application/Interfaces/*.cs" />
+    <Compile Include="../Application/Data/Constants/*.cs;../Application/Data/Models/*.cs;../Application/Data/Enums/*.cs;../Application/Data/Exceptions/*.cs;../Application/Data/Libraries/Utils.cs;../Application/Extensions/*.cs;../Application/Interfaces/*.cs" />
     <Compile Include="../Application/Services/*.cs" Exclude="../Application/Services/DatabaseService.cs;../Application/Services/BrowserService.cs;../Application/Services/WeatherForecastService.cs" />
     <Content Include="../Application/App.razor;../Application/_Imports.razor" Link="%(Filename)%(Extension)" />
     <Content Include="../Application/Pages/Index.razor" Link="Pages/Index.razor" />

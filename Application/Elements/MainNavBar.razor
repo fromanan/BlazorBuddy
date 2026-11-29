@@ -1,5 +1,5 @@
 ﻿@inject ILayoutService LayoutService
-@inject IDialogService DialogService
+@inject Application.Interfaces.IDialogService DialogService
 @inject IFileService FileService
 
 <div class="nav-main top-row">
@@ -17,19 +17,22 @@
         Normal
     </IconButton>
     <Spacer/>
-    <button type="button" @onclick="OpenImportAsync">Import</button>
-    <select aria-label="Export format" @bind="_exportFormat">
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="OpenImportAsync">Import</MudButton>
+    <MudSelect T="string" Label="Export format" @bind-Value="_exportFormat" ToStringFunc="ExportFormatLabel" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
         @foreach (var (format, label) in ExportFormats)
         {
-            <option value="@format">@label</option>
+            <MudSelectItem T="string" Value="@format">@label</MudSelectItem>
         }
-    </select>
-    <button type="button" @onclick="ExportAsync">Export</button>
-    <button type="button" @onclick="FileService.BackupAsync">Back up</button>
-    <button type="button" @onclick="OpenRestoreAsync">Restore backup</button>
-    <IconButtonWithMenu ContextMenuId="@ContextMenuId.SETTINGS" IconOnly="true" Class="settings-button">
-        Settings
-    </IconButtonWithMenu>
+    </MudSelect>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ExportAsync">Export</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="FileService.BackupAsync">Back up</MudButton>
+    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="OpenRestoreAsync">Restore backup</MudButton>
+    @if (OperatingSystem.IsBrowser())
+    {
+        <MudMenu Label="Settings" StartIcon="@Icons.Material.Filled.Settings" Size="Size.Small" Variant="Variant.Outlined">
+            <MudMenuItem Href="pair.html">History settings</MudMenuItem>
+        </MudMenu>
+    }
 </div>
 
 @code
@@ -43,6 +46,9 @@
     };
 
     private string _exportFormat = "json";
+
+    private static string ExportFormatLabel(string? format) =>
+        Array.Find(ExportFormats, entry => entry.Format == format).Label ?? string.Empty;
 
     private async Task OpenImportAsync() => await DialogService.ShowDialogAsync(DialogId.Import);
 

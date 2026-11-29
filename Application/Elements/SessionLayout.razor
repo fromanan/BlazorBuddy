@@ -1,6 +1,6 @@
 ﻿@using Application.Data.Models
 @inject ISessionService SessionService
-@inject IDialogService DialogService
+@inject Application.Interfaces.IDialogService DialogService
 @inject IBrowserService BrowserService
 
 <div class="session-title-bar flex-parent">
@@ -15,19 +15,19 @@
     <div class="icons">
         @if (IsCurrent && BrowserService.IsConfigured)
         {
-            <button type="button" disabled="@_capturing" @onclick="CaptureAsync">Refresh browser tabs</button>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_capturing" OnClick="CaptureAsync">Refresh browser tabs</MudButton>
         }
         <IconButton ClickActionAsync="@OnSaveClicked" Class="save-button" Disabled="@(!IsSaveable)">
             Save
         </IconButton>
         @if (IsOpenable)
         {
-            <select aria-label="Restore destination" @bind="_restoreDestination" disabled="@_restoring">
-                <option value="original">Original windows</option>
-                <option value="one">One new window</option>
-                <option value="current">This window</option>
-            </select>
-            <button type="button" disabled="@_restoring" @onclick="RestoreTabsAsync">Open</button>
+            <MudSelect T="string" Label="Restore destination" @bind-Value="_restoreDestination" ToStringFunc="RestoreDestinationLabel" Disabled="@_restoring" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
+                <MudSelectItem T="string" Value="@RestoreOriginal">Original windows</MudSelectItem>
+                <MudSelectItem T="string" Value="@RestoreOne">One new window</MudSelectItem>
+                <MudSelectItem T="string" Value="@RestoreCurrent">This window</MudSelectItem>
+            </MudSelect>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_restoring" OnClick="RestoreTabsAsync">Open</MudButton>
         }
         <IconButtonWithMenu ContextMenuId="@ContextMenuId.OPTIONS" IconOnly="true" Class="options-button" Disabled="@(IsCurrent)">
             Options
@@ -48,20 +48,19 @@
 @if (IsRenameable)
 {
     <div class="collection-organization">
-        <button type="button" @onclick="TogglePinnedAsync">@(SessionService.SelectedSession.IsPinned ? "Unpin collection" : "Pin collection")</button>
-        <label for="collection-color">Collection color</label>
-        <select id="collection-color" value="@SessionService.SelectedSession.Color" @onchange="ChangeColorAsync">
-            <option value="">None</option>
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="TogglePinnedAsync">@(SessionService.SelectedSession.IsPinned ? "Unpin collection" : "Pin collection")</MudButton>
+        <MudSelect T="string" Label="Collection color" Value="@SessionService.SelectedSession.Color" ValueChanged="ChangeColorAsync" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+            <MudSelectItem T="string" Value="@string.Empty">None</MudSelectItem>
             @foreach (var color in CollectionColors)
             {
-                <option value="@color">@color</option>
+                <MudSelectItem T="string" Value="@color">@color</MudSelectItem>
             }
-        </select>
+        </MudSelect>
         @if (CollectionColors.Contains(SessionService.SelectedSession.Color))
         {
             <span aria-hidden="true" style="color: @SessionService.SelectedSession.Color">●</span>
         }
-        <button type="button" @onclick="RemoveDuplicatesAsync">Remove duplicate links</button>
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="RemoveDuplicatesAsync">Remove duplicate links</MudButton>
     </div>
 }
 
@@ -99,21 +98,31 @@
 
 @code
 {
+    private const string RestoreOriginal = "original";
+    private const string RestoreOne = "one";
+    private const string RestoreCurrent = "current";
     private static readonly string[] CollectionColors = { "red", "orange", "green", "blue", "purple" };
 
     private Task TogglePinnedAsync() =>
         SessionService.OrganizeSessionAsync(SessionId, !SessionService.SelectedSession.IsPinned, SessionService.SelectedSession.Color);
 
-    private Task ChangeColorAsync(ChangeEventArgs args)
+    private Task ChangeColorAsync(string? color)
     {
-        var color = args.Value as string;
         return SessionService.OrganizeSessionAsync(SessionId, SessionService.SelectedSession.IsPinned,
             CollectionColors.Contains(color) ? color : null);
     }
 
     private Task RemoveDuplicatesAsync() => SessionService.RemoveDuplicateLinksAsync(SessionId);
 
-    private string _restoreDestination = "original";
+    private static string RestoreDestinationLabel(string? destination) => destination switch
+    {
+        RestoreOriginal => "Original windows",
+        RestoreOne => "One new window",
+        RestoreCurrent => "This window",
+        _ => string.Empty
+    };
+
+    private string _restoreDestination = RestoreOriginal;
     private bool _restoring;
     private string? _restoreError;
 

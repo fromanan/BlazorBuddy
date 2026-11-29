@@ -1,9 +1,9 @@
 @inject IJSRuntime JS
 
 <li @ref="_element" class="@ItemClass" hidden="@Hidden">
-    <button type="button" class="nostyle full" disabled="@(!Enabled)" @onclick="ActivateAsync">
+    <MudButton Class="nostyle full" Size="Size.Small" Disabled="@(!Enabled)" OnClick="ActivateAsync">
         @ChildContent
-    </button>
+    </MudButton>
 </li>
 
 @code {

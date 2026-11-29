@@ -46,6 +46,9 @@ function Copy-PayloadTree([string] $Source, [string] $Prefix, [switch] $Publishe
         if ($Published -and $relative.StartsWith('_framework/')) {
             $relative = 'runtime/' + $relative.Substring('_framework/'.Length)
         }
+        if ($Published -and $relative.StartsWith('_content/MudBlazor/')) {
+            $relative = 'vendor/mudblazor/' + $relative.Substring('_content/MudBlazor/'.Length)
+        }
         Copy-Payload $file.FullName ($Prefix + $relative)
     }
 }

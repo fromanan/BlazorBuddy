@@ -1,29 +1,22 @@
 ﻿@inherits Dialog
 
-<Dialog Id="@DialogId.Rename" Title="Name Session">
+<Dialog Visible="@IsOpen" VisibleChanged="OnDialogVisibilityChanged" Id="@DialogId.Rename" Title="Name Session">
     <BodyContent>
-        <label class="flex-child-text" for="@Id-name">Name:</label>
         <div class="flex-fill">
-            <input id="@Id-name" type="text" @bind="@SessionName"/>
+            <MudTextField T="string" Label="Name" @bind-Value="SessionName" Immediate="true" AutoFocus="true" />
         </div>
     </BodyContent>
     <FooterContent>
         <FlexSpacer/>
         <div class="dialog-buttons">
-            <button type="button" @ref="@_confirmButton" @onclick="@OnOkPressed" class="highlight">OK</button>
-            <button type="button" @onclick="@OnCancelPressed" class="highlight">Cancel</button>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@OnOkPressed" class="highlight">OK</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@OnCancelPressed" class="highlight">Cancel</MudButton>
         </div>
     </FooterContent>
 </Dialog>
 
 @code
 {
-    #region Data Members
-
-    private ElementReference _confirmButton;
-
-    #endregion
-
     #region Properties
 
     public string? SessionName { get; set; }
@@ -43,11 +36,6 @@
         };
     }
 
-    protected override async void OnAfterRender(bool firstRender)
-    {
-        await _confirmButton.FocusAsync();
-    }
-
     #endregion
 
     #region Embedded Types
@@ -61,12 +49,12 @@
     
     #region Event Handlers
 
-    private async void OnOkPressed()
+    private async Task OnOkPressed()
     {
         await CloseModal(true);
     }
 
-    private async void OnCancelPressed()
+    private async Task OnCancelPressed()
     {
         await CancelDialog();
     }

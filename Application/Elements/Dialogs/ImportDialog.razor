@@ -3,26 +3,25 @@
 @inject ISessionService SessionService
 @inject IJSRuntime JS
 
-<Dialog Id="@Id" Title="@(IsRestore ? "Restore backup" : "Import collections")">
+<Dialog Visible="@IsOpen" VisibleChanged="OnDialogVisibilityChanged" Id="@Id" Title="@(IsRestore ? "Restore backup" : "Import collections")">
     <BodyContent>
         <div class="flex-fill">
             <label for="@Id-file-contents">@(IsRestore ? "Paste backup JSON" : "Paste JSON or links")</label>
-            <textarea id="@Id-file-contents" @ref="_textarea" disabled="@(_busy || _fileContents is not null)" spellcheck="false" rows="10"></textarea>
+            <textarea class="import-text" id="@Id-file-contents" @ref="_textarea" disabled="@(_busy || _fileContents is not null)" spellcheck="false" rows="10"></textarea>
             @if (!IsRestore)
             {
-            <label for="import-text-format">Format</label>
-            <select id="import-text-format" @bind="_format" disabled="@_busy">
-                <option value="auto">Detect automatically</option>
-                <option value="urls">URLs and URL groups</option>
-                <option value="pairs">Title/URL pairs and groups</option>
-            </select>
+                <MudSelect T="string" Label="Format" @bind-Value="_format" ToStringFunc="FormatLabel" Disabled="@_busy" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    <MudSelectItem T="string" Value='@("auto")'>Detect automatically</MudSelectItem>
+                    <MudSelectItem T="string" Value='@("urls")'>URLs and URL groups</MudSelectItem>
+                    <MudSelectItem T="string" Value='@("pairs")'>Title/URL pairs and groups</MudSelectItem>
+                </MudSelect>
             }
             <label for="@FileInputId">Or select a file</label>
             <InputFile id="@FileInputId" OnChange="ReadFileAsync" accept=".json,.txt,.md,.html,.csv" disabled="@_busy" />
             @if (_fileName is not null)
             {
                 <span>@_fileName</span>
-                <button type="button" @onclick="ClearFile" disabled="@_busy">Use pasted text</button>
+                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearFile" Disabled="@_busy">Use pasted text</MudButton>
             }
             @if (_result is not null)
             {
@@ -37,8 +36,8 @@
     <FooterContent>
         <FlexSpacer/>
         <div class="dialog-buttons">
-            <button type="button" @onclick="ImportAsync" disabled="@_busy">@(IsRestore ? "Restore" : "Import")</button>
-            <button type="button" @onclick="CancelDialog" disabled="@_busy">Cancel</button>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ImportAsync" Disabled="@_busy">@(IsRestore ? "Restore" : "Import")</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="CancelDialog" Disabled="@_busy">Cancel</MudButton>
         </div>
     </FooterContent>
 </Dialog>
@@ -54,6 +53,14 @@
     private bool IsRestore => Id == DialogId.Restore;
     private string FileInputId => Id + "-source-file";
     private string _format = "auto";
+
+    private static string FormatLabel(string? format) => format switch
+    {
+        "auto" => "Detect automatically",
+        "urls" => "URLs and URL groups",
+        "pairs" => "Title/URL pairs and groups",
+        _ => string.Empty
+    };
 
     private async Task ReadFileAsync(InputFileChangeEventArgs args)
     {
