@@ -318,15 +318,15 @@ public class SessionService : ISessionService
         await _initialization;
         if (_databaseService is not IAutomaticLibraryBackups backups)
             throw new InvalidOperationException("Automatic library backups are unavailable.");
-        return RegisterRestoredSessions(await backups.RestoreBackupAsync(version));
+        return RegisterRestoredSessions(await backups.RestoreBackupAsync(version), selectFirst: false);
     }
 
-    private int RegisterRestoredSessions(IReadOnlyList<Session> sessions)
+    private int RegisterRestoredSessions(IReadOnlyList<Session> sessions, bool selectFirst = true)
     {
         var visibleSessions = sessions.Where(session => session.SessionType != SessionType.DeletedCollection).ToList();
         foreach (var session in visibleSessions)
             RegisterSession(session);
-        if (visibleSessions.Count > 0)
+        if (selectFirst && visibleSessions.Count > 0)
             UpdateSelection(visibleSessions[0].Id);
         SessionsUpdated();
         return sessions.Count;
