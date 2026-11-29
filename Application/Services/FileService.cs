@@ -230,7 +230,7 @@ public class FileService : IFileService
             BackupMetadata = SessionBuddyBackup.ReadSessionMetadata(item, type),
             RestoreKey = restoring ? SessionBuddyBackup.RestoreKey(item, type) : null,
             Color = String(item, "color"),
-            IsPinned = ReadPinned(Property(item, "pinned")),
+            IsPinned = restoring && ReadPinned(Property(item, "pinned")),
             LastChange = ReadDate(Property(item, "updated", "modified", "instant")) ?? created,
             SessionType = type,
             Windows = folders.ValueKind == JsonValueKind.Array
