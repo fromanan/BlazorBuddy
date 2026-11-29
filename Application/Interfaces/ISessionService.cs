@@ -32,6 +32,7 @@ public interface ISessionService : IUpdateTrigger
     Task MoveFolderAsync(int sessionId, int folderId, int direction);
     Task MoveLinkAsync(int sessionId, int folderId, int linkId, int direction);
     void UpdateSearch(string? query);
+    IReadOnlyList<WorkspaceSearchResult> FindSearchResults(SortOrder sortOrder);
     Task MergeHistoryAsync(BrowserHistory history);
     void SetCurrentWindows(List<Window> windows);
 

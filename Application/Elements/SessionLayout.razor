@@ -7,7 +7,7 @@
 <div class="session-title-bar flex-parent">
     <div class="page-title">
         <a class="@TitleClassString" @onclick="@OnRenameSession">
-            <h1>@TitleString</h1>
+            <h1 id="selected-workspace" tabindex="-1">@TitleString</h1>
         </a>
         <div class="session-metadata">
             @Utils.Pluralize(TabCount, "tab")

@@ -11,6 +11,15 @@ window.blazorBuddyDownload = (name, contents, mime = "application/json") => {
 
 window.blazorBuddyReadText = (field) => new Blob([field.value]);
 window.blazorBuddyClearText = (field) => { field.value = ""; };
+window.blazorBuddyFocusResult = (folderIndex, linkIndex) => {
+    const folder = document.querySelectorAll(".window-list > .window")[folderIndex];
+    const target = folderIndex < 0 ? document.getElementById("selected-workspace") :
+        linkIndex < 0 ? folder : folder?.querySelectorAll(".tab-list > .tab")[linkIndex];
+    if (!target) return;
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center" });
+};
 window.blazorBuddyBrowser = (id, request) => new Promise((resolve, reject) => {
     const runtime = window.chrome?.runtime;
     if (!runtime?.sendMessage) {

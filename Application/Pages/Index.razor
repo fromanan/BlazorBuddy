@@ -3,6 +3,7 @@
 @inject IContextMenuService ContextMenuService
 @inject IDatabaseService DatabaseService
 @inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
 @implements IDisposable
 
 @page "/"
@@ -10,17 +11,56 @@
 
 <PageTitle>@WorkspaceTitle</PageTitle>
 
+@if (SessionService.HasActiveSearch)
+{
+    var results = SessionService.FindSearchResults(LayoutService.ActiveSortOrder);
+    <section aria-label="Search results">
+        <h2>Search results</h2>
+        @if (results.Count == 0)
+        {
+            <p>No matches.</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var result in results)
+                {
+                    <li>
+                        <MudButton Size="Size.Small" OnClick="() => JumpToResult(result)">
+                            @result.Title · @result.Kind@(result.Kind == "Collection" ? "" : $" · {result.Collection}")
+                        </MudButton>
+                    </li>
+                }
+            </ul>
+        }
+    </section>
+}
+
 @SessionService.RenderSelectedSession()
 
 @code
 {
     private bool _applyingLink;
+    private WorkspaceSearchResult? _searchTarget;
 
     [SupplyParameterFromQuery(Name = "collection")]
     private string? LinkedCollection { get; set; }
 
     private string WorkspaceTitle => SessionService.SelectedSessionId == 0
         ? "Blazor Buddy" : $"{SessionService.SelectedSession.Title ?? Session.DEFAULT_NAME} · Blazor Buddy";
+
+    private void JumpToResult(WorkspaceSearchResult result)
+    {
+        _searchTarget = result;
+        SessionService.UpdateSelection(result.SessionId);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_searchTarget is not { } target) return;
+        _searchTarget = null;
+        await JSRuntime.InvokeVoidAsync("blazorBuddyFocusResult", target.FolderIndex, target.LinkIndex);
+    }
 
     #region Overrides
 

@@ -146,6 +146,37 @@ public class SessionService : ISessionService
     private bool Matches(Session session) => _query.Length == 0 || Matches(session.Title) ||
         session.Windows.Any(window => Matches(window.Title) || window.Tabs.Any(Matches));
 
+    public IReadOnlyList<WorkspaceSearchResult> FindSearchResults(SortOrder sortOrder)
+    {
+        if (!HasActiveSearch) return Array.Empty<WorkspaceSearchResult>();
+
+        return SearchResults(sortOrder).Take(100).ToList();
+    }
+
+    private IEnumerable<WorkspaceSearchResult> SearchResults(SortOrder sortOrder)
+    {
+        foreach (var session in _sessionTable.Values)
+        {
+            var collection = session.Title ?? GetSessionTitle(session.SessionType);
+            if (Matches(collection))
+                yield return new(session.Id, collection, "Collection", collection);
+            foreach (var (folder, folderIndex) in VisibleWindows(session).Select((folder, index) => (folder, index)))
+            {
+                if (Matches(folder.Title))
+                    yield return new(session.Id, collection, "Folder", folder.Title, folderIndex);
+                IEnumerable<Tab> links = sortOrder switch
+                {
+                    SortOrder.Title => folder.Tabs.OrderBy(link => link.Title, StringComparer.OrdinalIgnoreCase),
+                    SortOrder.Url => folder.Tabs.OrderBy(link => link.Url, StringComparer.OrdinalIgnoreCase),
+                    _ => folder.Tabs
+                };
+                foreach (var (link, linkIndex) in links.Select((link, index) => (link, index)))
+                    if (Matches(link))
+                        yield return new(session.Id, collection, "Link", link.Title ?? link.Url ?? "Link", folderIndex, linkIndex);
+            }
+        }
+    }
+
     public void UpdateSelection(int id)
     {
         if (id == SelectedSessionId)
@@ -423,10 +454,8 @@ public class SessionService : ISessionService
         }
     }
 
-    public RenderFragment RenderSelectedSession()
-    {
-        Session session = SelectedSession;
-        var windows = _query.Length == 0 || Matches(session.Title) ? session.Windows : session.Windows
+    private List<Window> VisibleWindows(Session session) =>
+        _query.Length == 0 || Matches(session.Title) ? session.Windows : session.Windows
             .Select(window => new Window
             {
                 Id = window.Id,
@@ -439,7 +468,11 @@ public class SessionService : ISessionService
             })
             .Where(window => Matches(window.Title) || window.Tabs.Count > 0)
             .ToList();
-        
+
+    public RenderFragment RenderSelectedSession()
+    {
+        var session = SelectedSession;
+        var windows = VisibleWindows(session);
         return _RenderFragment;
 
         void _RenderFragment(RenderTreeBuilder builder)
