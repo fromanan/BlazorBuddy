@@ -1,80 +1,39 @@
+.sidebar-toolbar {
+    padding: 0.25rem 0.75rem;
+}
+
 .sidebar-controls ::deep .sidebar-toggle {
-    background-color: rgba(255, 255, 255, 0.1);
-}
-
-.top-row {
-    height: 3.5rem;
-    background-color: var(--navigation-inset);
-}
-
-.sidebar-controls {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0 0.75rem;
-    width: 100%;
     color: var(--navigation-ink);
 }
 
-.sidebar-controls ::deep .mud-input-root,
-.sidebar-controls ::deep .mud-icon-root,
-.sidebar-controls ::deep .mud-input-slot::placeholder {
-    color: inherit;
-}
-
 .session-navigation {
-    padding: 0 1rem;
+    padding: 1.2rem 0.85rem;
 }
 
 .collapse {
     display: none;
 }
 
-.nav-item {
-    font-size: 0.9rem;
-    padding-bottom: 0.5rem;
+.nav-item ::deep a {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.65rem;
+    margin-bottom: 0.75rem;
+    border-radius: 6px;
+    color: var(--navigation-ink);
 }
 
-    .nav-item:first-of-type {
-        padding-top: 1rem;
-    }
-
-    .nav-item:last-of-type {
-        padding-bottom: 1rem;
-    }
-
-    .nav-item ::deep a {
-        color: var(--navigation-ink);
-        border-radius: 4px;
-        height: 3rem;
-        display: flex;
-        align-items: center;
-        line-height: 3rem;
-    }
-
-.nav-item ::deep a.active {
-    background-color: var(--navigation-selection);
-    color: white;
-}
-
-.nav-item ::deep a:hover {
-    background-color: var(--navigation-hover);
-    color: white;
+.nav-item ::deep a:is(:hover, .active) {
+    background: var(--navigation-hover);
 }
 
 @media (min-width: 641px) {
-    .sidebar-controls ::deep .sidebar-toggle {
+    .sidebar-toolbar {
         display: none;
     }
 
     .collapse {
-        /* Never collapse the sidebar for wide screens */
         display: block;
-    }
-    
-    .nav-scrollable {
-        /* Allow sidebar to scroll for tall menus */
-        height: calc(100vh - 3.5rem);
-        overflow-y: auto;
     }
 }

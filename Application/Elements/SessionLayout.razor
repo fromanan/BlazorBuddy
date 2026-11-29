@@ -1,25 +1,32 @@
-﻿@using Application.Data.Models
+@using Application.Data.Models
 @inject ISessionService SessionService
 @inject Application.Interfaces.IDialogService DialogService
 @inject IBrowserService BrowserService
+@inject IDatabaseService DatabaseService
 
 <div class="session-title-bar flex-parent">
-    <div class="page-title flex-child-text">
+    <div class="page-title">
         <a class="@TitleClassString" @onclick="@OnRenameSession">
             <h1>@TitleString</h1>
         </a>
+        <div class="session-metadata">
+            @Utils.Pluralize(TabCount, "tab")
+            @if (!IsCurrent)
+            {
+                <span title="@TimeString"> · @Utils.GetTimeString(LastChange) ago</span>
+            }
+        </div>
     </div>
-    
-    <FlexSpacer/>
     
     <div class="icons">
         @if (IsCurrent && BrowserService.IsConfigured)
         {
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_capturing" OnClick="CaptureAsync">Refresh browser tabs</MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" aria-label="Refresh browser tabs" title="Refresh browser tabs" Disabled="@_capturing" OnClick="CaptureAsync" />
         }
-        <IconButton ClickActionAsync="@OnSaveClicked" Class="save-button" Disabled="@(!IsSaveable)">
-            Save
-        </IconButton>
+        @if (IsSaveable)
+        {
+            <MudButton StartIcon="@Icons.Material.Filled.BookmarkBorder" Size="Size.Small" OnClick="OnSaveClicked">Save</MudButton>
+        }
         @if (IsOpenable)
         {
             <MudSelect T="string" Label="Restore destination" @bind-Value="_restoreDestination" ToStringFunc="RestoreDestinationLabel" Disabled="@_restoring" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
@@ -29,9 +36,14 @@
             </MudSelect>
             <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_restoring" OnClick="RestoreTabsAsync">Open</MudButton>
         }
-        <IconButtonWithMenu ContextMenuId="@ContextMenuId.OPTIONS" IconOnly="true" Class="options-button" Disabled="@(IsCurrent)">
-            Options
-        </IconButtonWithMenu>
+        @if (!IsCurrent)
+        {
+            <IconButtonWithMenu ContextMenuId="@ContextMenuId.OPTIONS" IconOnly="true" Class="options-button">
+                Options
+            </IconButtonWithMenu>
+        }
+        <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" aria-label="Deleted collections"
+                       aria-expanded="@_showTrash.ToString().ToLowerInvariant()" title="Deleted collections" OnClick="ToggleTrashAsync" />
     </div>
 </div>
 
@@ -64,25 +76,22 @@
     </div>
 }
 
-<hr/>
-
-<div class="session-subtitle-bar flex-parent">
-    <div class="session-subtitle flex-child-text">
-        @Utils.GetVerb(SessionType) @TimeString
-        <Spacer/>
-        <span class="text-secondary">
-            @Utils.GetTimeString(LastChange) ago
-        </span>
-    </div>
-    <FlexSpacer/>
-    <div class="session-counts">
-        @Utils.Pluralize(WindowCount, "Window")
-        <Spacer Width="0.25f"/>
-        @Utils.Pluralize(TabCount, "Tab")
-    </div>
-</div>
-
-<br/>
+@if (_showTrash)
+{
+    <section class="deleted-collections" aria-label="Deleted collections">
+        @if (_deleted.Count == 0)
+        {
+            <p>No deleted collections.</p>
+        }
+        @foreach (var entry in _deleted)
+        {
+            <div @key="entry.Id">
+                <span>@(entry.Title ?? Session.DEFAULT_NAME)</span>
+                <MudButton Size="Size.Small" OnClick="() => RecoverAsync(entry.Id)">Recover</MudButton>
+            </div>
+        }
+    </section>
+}
 
 <ul class="window-list">
     @if (Windows is { Count: > 0 })
@@ -98,6 +107,26 @@
 
 @code
 {
+    private bool _showTrash;
+    private List<Session> _deleted = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+    }
+
+    private async Task ToggleTrashAsync()
+    {
+        _showTrash = !_showTrash;
+        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+    }
+
+    private async Task RecoverAsync(int id)
+    {
+        await SessionService.RecoverCollectionAsync(id);
+        _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+    }
+
     private const string RestoreOriginal = "original";
     private const string RestoreOne = "one";
     private const string RestoreCurrent = "current";
@@ -200,9 +229,8 @@
     
     private string TimeString => $"{LastChange:g}";
 
-    private string TitleString => Title ?? SessionType switch 
+    private string TitleString => IsCurrent ? "Open tabs" : Title ?? SessionType switch
     {
-        SessionType.Current     => "Current Session",
         SessionType.Previous    => "Previous Session",
         _                       => Session.DEFAULT_NAME
     };

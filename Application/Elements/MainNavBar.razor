@@ -2,37 +2,26 @@
 @inject Application.Interfaces.IDialogService DialogService
 @inject IFileService FileService
 
-<div class="nav-main top-row">
-    @*<ClickableIcon Class="donate-button">
-        Donate
-    </ClickableIcon>*@
-    <IconButton IconOnly="true" Class="donate-button">
-        Donate
-    </IconButton>
-    <Spacer Width="2"/>
-    <IconButton IconOnly="true" Class="compact-button" ClickAction="@OnCompactLayoutClick" Selected="@(LayoutService.ActiveLayoutStyle is LayoutStyle.Compact)">
-        Compact
-    </IconButton>
-    <IconButton IconOnly="true" Class="default-button" ClickAction="@OnDefaultLayoutClick" Selected="@(LayoutService.ActiveLayoutStyle is LayoutStyle.Default)">
-        Normal
-    </IconButton>
-    <Spacer/>
-    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="OpenImportAsync">Import</MudButton>
-    <MudSelect T="string" Label="Export format" @bind-Value="_exportFormat" ToStringFunc="ExportFormatLabel" Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense">
-        @foreach (var (format, label) in ExportFormats)
-        {
-            <MudSelectItem T="string" Value="@format">@label</MudSelectItem>
-        }
-    </MudSelect>
-    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ExportAsync">Export</MudButton>
-    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="FileService.BackupAsync">Back up</MudButton>
-    <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="OpenRestoreAsync">Restore backup</MudButton>
-    @if (OperatingSystem.IsBrowser())
-    {
-        <MudMenu Label="Settings" StartIcon="@Icons.Material.Filled.Settings" Size="Size.Small" Variant="Variant.Outlined">
-            <MudMenuItem Href="pair.html">History settings</MudMenuItem>
+<div class="workspace-actions">
+    <MudMenu Icon="@Icons.Material.Filled.MoreVert" aria-label="Workspace actions" title="Workspace actions" Dense="true">
+        <MudMenuItem OnClick="OpenImportAsync">Import</MudMenuItem>
+        <MudMenu Label="Export" Dense="true">
+            @foreach (var (format, label) in ExportFormats)
+            {
+                <MudMenuItem OnClick="() => FileService.ExportAsync(format)">@label</MudMenuItem>
+            }
         </MudMenu>
-    }
+        <MudMenuItem OnClick="FileService.BackupAsync">Back up</MudMenuItem>
+        <MudMenuItem OnClick="OpenRestoreAsync">Restore backup</MudMenuItem>
+        <MudMenu Label="Density" Dense="true">
+            <MudMenuItem OnClick="OnCompactLayoutClick">Compact</MudMenuItem>
+            <MudMenuItem OnClick="OnDefaultLayoutClick">Normal</MudMenuItem>
+        </MudMenu>
+        @if (OperatingSystem.IsBrowser())
+        {
+            <MudMenuItem Href="pair.html">History settings</MudMenuItem>
+        }
+    </MudMenu>
 </div>
 
 @code
@@ -45,16 +34,9 @@
         ("named-urls", "named URL groups"), ("named-pairs", "named title and URL groups")
     };
 
-    private string _exportFormat = "json";
-
-    private static string ExportFormatLabel(string? format) =>
-        Array.Find(ExportFormats, entry => entry.Format == format).Label ?? string.Empty;
-
     private async Task OpenImportAsync() => await DialogService.ShowDialogAsync(DialogId.Import);
 
     private async Task OpenRestoreAsync() => await DialogService.ShowDialogAsync(DialogId.Restore);
-
-    private Task ExportAsync() => FileService.ExportAsync(_exportFormat);
 
     #region Event Handlers
 

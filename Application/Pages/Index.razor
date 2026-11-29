@@ -10,30 +10,10 @@
 
 <PageTitle>@WorkspaceTitle</PageTitle>
 
-<MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ToggleTrashAsync">@(_showTrash ? "Hide deleted collections" : "Deleted collections")</MudButton>
-@if (_showTrash)
-{
-    <section aria-label="Deleted collections">
-        @if (_deleted.Count == 0)
-        {
-            <p>No deleted collections.</p>
-        }
-        @foreach (var entry in _deleted)
-        {
-            <div @key="entry.Id">
-                <span>@(entry.Title ?? Session.DEFAULT_NAME)</span>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="() => RecoverAsync(entry.Id)">Recover collection</MudButton>
-            </div>
-        }
-    </section>
-}
-
 @SessionService.RenderSelectedSession()
 
 @code
 {
-    private bool _showTrash;
-    private List<Session> _deleted = new();
     private bool _applyingLink;
 
     [SupplyParameterFromQuery(Name = "collection")]
@@ -41,18 +21,6 @@
 
     private string WorkspaceTitle => SessionService.SelectedSessionId == 0
         ? "Blazor Buddy" : $"{SessionService.SelectedSession.Title ?? Session.DEFAULT_NAME} · Blazor Buddy";
-
-    private async Task ToggleTrashAsync()
-    {
-        _showTrash = !_showTrash;
-        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
-    }
-
-    private async Task RecoverAsync(int id)
-    {
-        await SessionService.RecoverCollectionAsync(id);
-        _deleted = await DatabaseService.GetDeletedCollectionsAsync();
-    }
 
     #region Overrides
 
@@ -105,11 +73,7 @@
 
     #region Private Methods
 
-    private async void UpdateView() => await InvokeAsync(async () =>
-    {
-        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
-        StateHasChanged();
-    });
+    private void UpdateView() => _ = InvokeAsync(StateHasChanged);
 
     #endregion
 }

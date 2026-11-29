@@ -1,6 +1,8 @@
 ﻿@inject IContextMenuService ContextMenuService
 @inject Application.Interfaces.IDialogService DialogService
 
+@inject ISessionService SessionService
+
 @inherits LayoutComponentBase
 
 <PageTitle>Application</PageTitle>
@@ -23,15 +25,20 @@
 </div>
 
 <div class="page">
+    <header class="workspace-toolbar">
+        <a class="workspace-brand" href="@(OperatingSystem.IsBrowser() ? "index.html" : "")" aria-label="BlazorBuddy home">
+            <img src="favicon.png" alt="" width="28" height="28" />
+        </a>
+        <div class="workspace-search">
+            <SearchBar Placeholder="Search collections and links" QueryChanged="SessionService.UpdateSearch" />
+        </div>
+        <MainNavBar/>
+    </header>
     <div class="sidebar">
         <NavMenu/>
     </div>
     
     <main>
-        <div class="nav-main top-row">
-            <MainNavBar/>
-        </div>
-
         <article class="content">
             @Body
         </article>

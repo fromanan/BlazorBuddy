@@ -3,8 +3,7 @@
 
 <button @onclick="Select" class="nostyle full nopad">
     <div class="session-row @SelectedString">
-        @TitleString
-        <br/>
+        <span class="session-row-title" title="@TitleString">@TitleString</span>
         <div class="flex-parent">
             <div class="text-secondary flex-child-text" hidden="@(!IsSavedSession)">
                 @VerbString
@@ -45,7 +44,7 @@
 
     private string TabString => Utils.Pluralize(TabCount, "Tab");
     
-    private string TitleString => Title ?? (IsSavedSession ? Session.DEFAULT_NAME : VerbString);
+    private string TitleString => SessionType == SessionType.Current ? "Open tabs" : Title ?? (IsSavedSession ? Session.DEFAULT_NAME : VerbString);
 
     private string SelectedString => Selected ? "selected-session" : string.Empty;
 

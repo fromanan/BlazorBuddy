@@ -2,18 +2,12 @@
 
 <div class="top-row sidebar-toolbar">
     <div class="sidebar-controls">
-        <SearchBar Placeholder="Search collections and links" QueryChanged="SessionService.UpdateSearch" />
         <MudIconButton aria-label="Navigation menu" Class="sidebar-toggle" Icon="@Icons.Material.Filled.Menu" OnClick="ToggleNavMenu" />
     </div>
 </div>
 
 <div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
     <nav class="session-navigation">
-        <div class="nav-item">
-            <NavLink class="nav-link" href="@(OperatingSystem.IsBrowser() ? "index.html" : "")" Match="NavLinkMatch.All">
-                <MudIcon Icon="@Icons.Material.Filled.Home" />@(HtmlEntity.NON_BREAKING_SPACE)Sessions
-            </NavLink>
-        </div>
         @if (!OperatingSystem.IsBrowser())
         {
         <div class="nav-item">
@@ -22,15 +16,14 @@
             </NavLink>
         </div>
         }
-        <hr/>
         <div class="nav-item">
-            @SessionService.RenderSessionGroup(SessionType.Current);
+            @SessionService.RenderSessionGroup(SessionType.Current)
         </div>
         <div class="nav-item">
-            @SessionService.RenderSessionGroup(SessionType.Previous);
+            @SessionService.RenderSessionGroup(SessionType.Previous)
         </div>
         <div class="nav-item">
-            @SessionService.RenderSessionGroup(SessionType.Saved);
+            @SessionService.RenderSessionGroup(SessionType.Saved)
         </div>
     </nav>
 </div>

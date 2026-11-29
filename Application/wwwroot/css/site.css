@@ -95,14 +95,6 @@ a, .link-color {
     cursor: pointer;
 }
 
-div.nav-main {
-    background-color: var(--navigation-raised);
-}
-
-div.nav-main > button.icon-button:enabled:hover {
-    background-color: var(--navigation-hover);
-}
-
 div.page-title > a > h1 {
     color: var(--workspace-ink);
     font-size: 1.6rem;
@@ -124,28 +116,21 @@ button.window-title, div.window-counts {
 }
 
 .content {
-    padding: 1.5rem 1rem 2rem;
+    padding: 1.4rem var(--workspace-gutter) 2rem;
 }
 
-.nav-main > .mud-select,
 .session-title-bar .mud-select,
 .collection-organization .mud-select {
     flex: 0 1 12rem;
     min-width: 9rem;
 }
 
-.nav-main .mud-button-root,
-.nav-main .mud-input-root,
-.nav-main .mud-input-label,
-.nav-main .mud-icon-root {
-    color: white;
-}
-
 .session-title-bar {
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.65rem;
-    padding-bottom: 0.65rem;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+    margin-bottom: 1.15rem;
 }
 
 .session-title-bar .icons,
@@ -160,10 +145,30 @@ button.window-title, div.window-counts {
     margin-top: 0;
 }
 
-.session-subtitle-bar {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    color: #52637b;
+.session-metadata {
+    margin-top: 0.25rem;
+    color: rgb(var(--workspace-secondary-rgb));
+}
+
+.deleted-collections {
+    padding: 0.7rem 0.9rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--workspace-border);
+    border-radius: 6px;
+}
+
+.deleted-collections > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.session-row-title {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .valid.modified:not([type=checkbox]) {
@@ -280,7 +285,7 @@ ul.window-list > li.selected-window {
 }
 
 ul.tab-list > li {
-    margin: 10px 0;
+    margin: 0.35rem 0;
 }
 
 div.nav-scrollable nav > hr {
@@ -343,7 +348,8 @@ li.tab:hover > a > img.tab-close {
 }
 
 ul.window-list {
-    padding-inline-start: 2.3rem;
+    margin: 1rem 0 0;
+    padding-inline-start: 1.3rem;
 }
 
 div.icons {
@@ -540,17 +546,8 @@ button[selected], button[selected]:hover {
     background: #555;
 }
 
-.sidebar input.search-bar {
-    border-radius: 6px;
-}
-
-.sidebar :is(input, button):focus-visible {
-    outline: 2px solid #b9e8f5;
-    outline-offset: 2px;
-}
-
 /* Native controls in the toolbar, collection view, and dialogs. */
-:is(.nav-main, .page main) {
+.page main {
     --control-text: #253449;
     --control-background: #f7f9fc;
     --control-border: #b8c4d4;
@@ -558,45 +555,7 @@ button[selected], button[selected]:hover {
     --control-focus: #1861ac;
 }
 
-.nav-main {
-    --control-text: #fff;
-    --control-background: var(--navigation-inset);
-    --control-border: #7693bc;
-    --control-hover: var(--navigation-hover);
-    --control-focus: #c2dcff;
-}
-
-.page main > .nav-main.top-row {
-    display: flex;
-    height: auto;
-    min-height: 3.5rem;
-    padding-block: 0.35rem;
-    justify-content: flex-start;
-}
-
-.page main > .nav-main > .nav-main.top-row {
-    position: static;
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    padding-inline: 0 !important;
-    border: 0;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: 4px 6px;
-}
-
-.nav-main > .nav-main > .spacer {
-    display: none;
-}
-
-@media (min-width: 641px) {
-    .page > .sidebar {
-        flex: 0 0 clamp(12rem, 23vw, 17rem);
-    }
-}
-
-:is(.nav-main, .page main) :is(button:not(.nostyle, .mud-button-root), select, textarea, input[type="text"]:not(.mud-input-slot)) {
+.page main :is(button:not(.nostyle, .mud-button-root), select, textarea, input[type="text"]:not(.mud-input-slot)) {
     min-height: 28px;
     max-width: 100%;
     padding: 3px 8px;
@@ -607,17 +566,17 @@ button[selected], button[selected]:hover {
     font-weight: 400;
 }
 
-:is(.nav-main, .page main) :is(button:not(.nostyle, .mud-button-root), select):enabled:hover {
+.page main :is(button:not(.nostyle, .mud-button-root), select):enabled:hover {
     background-color: var(--control-hover);
     cursor: pointer;
 }
 
-:is(.nav-main, .page main) :is(button, select, textarea, input):focus-visible {
+.page main :is(button, select, textarea, input):focus-visible {
     outline: 2px solid var(--control-focus);
     outline-offset: 2px;
 }
 
-:is(.nav-main, .page main) :is(button:not(.nostyle, .mud-button-root), select, textarea, input[type="text"]):disabled {
+.page main :is(button:not(.nostyle, .mud-button-root), select, textarea, input[type="text"]):disabled {
     background-color: var(--control-background);
     opacity: 0.55;
 }
@@ -647,10 +606,6 @@ button[selected], button[selected]:hover {
 
     ul.window-list > li.window {
         background-color: #1c283b;
-    }
-
-    .session-subtitle-bar {
-        color: rgb(var(--workspace-secondary-rgb));
     }
 
     a, .link-color {

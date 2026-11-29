@@ -1,5 +1,5 @@
 ﻿<div class="session-section nopad">
-    <h5 class="session-title">@Title</h5>
+    <h5 class="session-title">@(SessionType switch { SessionType.Current => "Browser", SessionType.Previous => "History", SessionType.Saved or SessionType.Updated => "Collections", _ => Title })</h5>
     @ChildContent
 </div>
 
