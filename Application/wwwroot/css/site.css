@@ -509,3 +509,61 @@ dialog button.dialog-close {
     height: 32px;
     overflow: visible;
 }
+
+/* Native controls in the toolbar, collection view, and dialogs. */
+:is(.nav-main, .page main, #dialogs) {
+    --control-text: #253449;
+    --control-background: #f7f9fc;
+    --control-border: #b8c4d4;
+    --control-hover: #e8eef7;
+    --control-focus: #1861ac;
+}
+
+.nav-main {
+    --control-text: #fff;
+    --control-background: #173c76;
+    --control-border: #7693bc;
+    --control-hover: #27518d;
+    --control-focus: #c2dcff;
+}
+
+.nav-main > .nav-main {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.page main .nav-main.top-row {
+    height: auto;
+    min-height: 3.5rem;
+}
+
+:is(.nav-main, .page main, #dialogs) :is(button:not(.nostyle, .btn, .dialog-close), select, textarea, input[type="text"]) {
+    min-height: 28px;
+    max-width: 100%;
+    padding: 3px 8px;
+    border: 1px solid var(--control-border);
+    border-radius: 4px;
+    background-color: var(--control-background);
+    color: var(--control-text);
+    font-weight: 400;
+}
+
+#dialogs button:not(.nostyle, .btn, .dialog-close) {
+    width: auto;
+    min-width: 75px;
+}
+
+:is(.nav-main, .page main, #dialogs) :is(button:not(.nostyle, .btn, .dialog-close), select):enabled:hover {
+    background-color: var(--control-hover);
+    cursor: pointer;
+}
+
+:is(.nav-main, .page main, #dialogs) :is(button, select, textarea, input):focus-visible {
+    outline: 2px solid var(--control-focus);
+    outline-offset: 2px;
+}
+
+:is(.nav-main, .page main, #dialogs) :is(button:not(.nostyle, .btn, .dialog-close), select, textarea, input[type="text"]):disabled {
+    background-color: var(--control-background);
+    opacity: 0.55;
+}
