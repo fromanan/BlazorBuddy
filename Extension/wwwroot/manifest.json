@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "BlazorBuddy",
+  "version": "1.0.0",
+  "description": "Capture, organize, back up and restore browser tabs locally.",
+  "permissions": ["tabs", "storage", "alarms", "unlimitedStorage"],
+  "background": { "service_worker": "worker.js" },
+  "options_ui": { "page": "pair.html", "open_in_tab": true },
+  "action": { "default_title": "Open BlazorBuddy" },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  }
+}

@@ -1,6 +1,18 @@
 # BlazorBuddy
 
-BlazorBuddy stores browser tab collections and imported session history in a local SQLite library. Starting the app applies its database migrations.
+BlazorBuddy runs either as a standalone Chromium extension or as a Blazor Server app with a Chromium companion.
+
+## Build and install the standalone extension
+
+Use a .NET 10 or newer SDK and PowerShell. From the repository root, pick a build cache and a fresh package directory.
+
+```powershell
+./Tools/Build-Extension.ps1 -ArtifactsDirectory ./Extension/obj/package-build -OutputDirectory ./Extension/bin/unpacked
+```
+
+Open the browser's extensions page, enable developer mode, and **Load unpacked** from the package directory. Use the toolbar action to open BlazorBuddy, then select **Refresh browser tabs**. The app runs fully inside the extension, and stores the library in IndexedDB and automatic recovery snapshots in Chromium extension storage. Open the extension's options to configure snapshot history.
+
+Move an existing library to the extension using **Back up** and **Restore backup**. The server app keeps its SQLite library and applies its database migrations at startup.
 
 ## Transfer a Session Buddy library
 
@@ -8,7 +20,7 @@ Select **Import** in the toolbar to select a file or paste text. BlazorBuddy acc
 
 **Export** downloads collection JSON with titles, folders, links and pinned state. **Back up** downloads a Session Buddy-compatible backup containing collections and history. Use **Restore backup** to add entries from that file, a Session Buddy backup, or an older BlazorBuddy backup. Repeating a restore skips entries already restored from that backup.
 
-## Connect Chromium
+## Connect Chromium to the Blazor Server app
 
 Use Chrome or a Chromium browser that supports Manifest V3 and extension messaging.
 

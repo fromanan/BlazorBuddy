@@ -191,31 +191,53 @@ async function restore(message, sender) {
     return opened;
 }
 
+async function dispatchBrowserCommand(message, sender) {
+    switch (message.kind) {
+        case "capture": return capture(sender);
+        case "history": {
+            if (sender.tab.incognito) return { snapshots: [], privateProfile: true };
+            const { history = [], historySettings = defaultRetention } = await chrome.storage.local.get(["history", "historySettings"]);
+            return { snapshots: retainHistory(history, historySettings), ...historySettings };
+        }
+        case "restore": return restore(message, sender);
+        default: throw new Error("The companion command is unsupported.");
+    }
+}
+
+const standalone = !chrome.runtime.onMessageExternal || !chrome.runtime.getManifest().externally_connectable;
+if (standalone) {
+    chrome.action.onClicked.addListener(async () => {
+        const url = chrome.runtime.getURL("index.html");
+        const [existing] = await chrome.tabs.query({ url });
+        if (existing?.id !== undefined) {
+            await chrome.windows.update(existing.windowId, { focused: true });
+            await chrome.tabs.update(existing.id, { active: true });
+        } else
+            await chrome.tabs.create({ url });
+    });
+}
+
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (standalone && sender.id === chrome.runtime.id && sender.frameId === 0 && sender.tab &&
+        sender.url === chrome.runtime.getURL("index.html")) {
+        dispatchBrowserCommand(message, sender).then(value => reply({ value }), error => reply({ error: error.message }));
+        return true;
+    }
     if (sender.url !== chrome.runtime.getURL("pair.html")) return;
     const operation = message?.kind === "pair"
-        ? Promise.all([getPairing(), readHistorySettings()]).then(([code, settings]) => ({ code, settings }))
+        ? Promise.all([standalone ? Promise.resolve(null) : getPairing(), readHistorySettings()]).then(([code, settings]) => ({ code, settings }))
         : message?.kind === "history-settings" ? setHistorySettings(message.settings).then(settings => ({ settings })) : null;
     if (!operation) return;
     operation.then(reply, error => reply({ error: error.message }));
     return true;
 });
 
-chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
+if (!standalone) chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
     if (!sender.tab || sender.frameId !== 0 || !isLocal(sender.url) || !isLocal(sender.tab.url)) return;
     (async () => {
         if (typeof message?.code !== "string" || message.code !== await getPairing())
             throw new Error("The companion pairing code does not match.");
-        switch (message.kind) {
-            case "capture": return capture(sender);
-            case "history": {
-                if (sender.tab.incognito) return { snapshots: [], privateProfile: true };
-                const { history = [], historySettings = defaultRetention } = await chrome.storage.local.get(["history", "historySettings"]);
-                return { snapshots: retainHistory(history, historySettings), ...historySettings };
-            }
-            case "restore": return restore(message, sender);
-            default: throw new Error("The companion command is unsupported.");
-        }
+        return dispatchBrowserCommand(message, sender);
     })().then(value => reply({ value }), error => reply({ error: error.message }));
     return true;
 });

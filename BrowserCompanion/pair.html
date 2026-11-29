@@ -2,11 +2,14 @@
 <html lang="en">
 <head><meta charset="utf-8"><title>Connect to BlazorBuddy</title></head>
 <body style="width: 330px; padding: 12px; font: 14px system-ui">
+  <section id="pairing" hidden>
   <h1 style="font-size: 18px">Connect to BlazorBuddy</h1>
   <p>Set these environment variables for your local BlazorBuddy process.</p>
   <label for="connection">Connection settings</label>
   <textarea id="connection" readonly rows="5" style="width: 100%; box-sizing: border-box"></textarea>
-  <p>Keep the pairing code private. The companion records regular browser windows locally for recovery. Private windows are excluded.</p>
+  <p>Keep the pairing code private.</p>
+  </section>
+  <p>BlazorBuddy records regular browser windows locally for recovery. Private windows are excluded.</p>
   <form id="history-settings">
     <h2 style="font-size: 16px">Snapshot retention</h2>
     <p><label>Maximum snapshots <input name="maxSnapshots" type="number" min="1" max="500" required></label></p>

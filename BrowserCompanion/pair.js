@@ -10,8 +10,11 @@ async function send(request) {
 }
 
 send({ kind: "pair" }).then(({ code, settings }) => {
-    document.querySelector("#connection").value =
+    if (code) {
+        document.querySelector("#pairing").hidden = false;
+        document.querySelector("#connection").value =
         `BrowserCompanion__ExtensionId=${chrome.runtime.id}\nBrowserCompanion__PairingCode=${code}`;
+    }
     for (const [name, value] of Object.entries(settings))
         form.elements.namedItem(name).value = value;
     save.disabled = false;

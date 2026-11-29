@@ -1,0 +1,126 @@
+using Application.Data;
+using Application.Data.Exceptions;
+using Application.Data.Models;
+using Application.Interfaces;
+using Microsoft.JSInterop;
+
+namespace Application.Services;
+
+public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService
+{
+    private Task<LibraryState> ReadAsync() => js.InvokeAsync<LibraryState>("blazorBuddyLibrary.read").AsTask();
+
+    private async Task<T> ChangeAsync<T>(Func<LibraryState, T> update)
+    {
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            try
+            {
+                var state = await ReadAsync();
+                var version = state.Version;
+                var result = update(state);
+                state.Version++;
+                if (await js.InvokeAsync<bool>("blazorBuddyLibrary.write", version, state))
+                    return result;
+            }
+            catch (JSException exception)
+            {
+                throw new DatabaseException("Could not update the extension library.", exception);
+            }
+        }
+        throw new DatabaseException("The library changed in another tab. Try the operation again.");
+    }
+
+    public Task AddSessionsAsync(IReadOnlyList<Session> sessions) => ChangeAsync(state =>
+    {
+        foreach (var session in sessions)
+            Add(state, session);
+        return true;
+    });
+
+    public Task<List<Session>> RestoreSessionsAsync(IReadOnlyList<Session> sessions) => ChangeAsync(state =>
+    {
+        var known = state.Sessions.Select(session => session.RestoreKey).OfType<string>().ToHashSet();
+        var restored = new List<Session>();
+        foreach (var session in sessions)
+        {
+            if (session.RestoreKey is not null && !known.Add(session.RestoreKey))
+                continue;
+            Add(state, session);
+            restored.Add(session);
+        }
+        return restored;
+    });
+
+    public async Task<List<Session>> GetSessionsAsync() =>
+        (await ReadAsync()).Sessions.Where(session => session.SessionType is not
+            (SessionType.Current or SessionType.DeletedHistory)).OrderBy(session => session.Id).ToList();
+
+    public Task MergeHistoryAsync(List<Session> snapshots, int? maxSnapshots = null, int? maxAgeDays = null) =>
+        ChangeAsync(state =>
+        {
+            var known = state.Sessions.Select(session => session.SourceKey).OfType<string>().ToHashSet();
+            foreach (var snapshot in snapshots)
+                if (snapshot.SourceKey is not null && known.Add(snapshot.SourceKey))
+                    Add(state, snapshot);
+
+            if (maxSnapshots is int count && maxAgeDays is int days)
+            {
+                var cutoff = DateTime.UtcNow.AddDays(-days);
+                var automatic = state.Sessions.Where(session => session.SourceKey is not null &&
+                    session.SessionType == SessionType.Previous);
+                var retained = automatic.Where(session => session.LastChange >= cutoff)
+                    .OrderByDescending(session => session.LastChange).ThenByDescending(session => session.Id)
+                    .Take(count).Select(session => session.Id).ToHashSet();
+                foreach (var expired in automatic.Where(session => !retained.Contains(session.Id)).ToList())
+                    state.Sessions.Remove(expired);
+            }
+            return true;
+        });
+
+    public Task<Session?> EditSessionAsync(int id, Action<Session> edit) => ChangeAsync(state =>
+    {
+        var session = state.Sessions.Find(session => session.Id == id);
+        if (session is null)
+            return null;
+        edit(session);
+        session.LastChange = DateTime.UtcNow;
+        return session;
+    });
+
+    public Task DeleteSessionAsync(int id) => ChangeAsync(state =>
+    {
+        var session = state.Sessions.Find(session => session.Id == id);
+        if (session?.SourceKey is not null)
+        {
+            session.Windows.Clear();
+            session.SessionType = SessionType.DeletedHistory;
+        }
+        else if (session is not null)
+            state.Sessions.Remove(session);
+        return true;
+    });
+
+    private static void Add(LibraryState state, Session session)
+    {
+        session.Id = state.NextId++;
+        foreach (var folder in session.Windows)
+        {
+            folder.Id = state.NextId++;
+            folder.SessionId = session.Id;
+            foreach (var link in folder.Tabs)
+            {
+                link.Id = state.NextId++;
+                link.WindowId = folder.Id;
+            }
+        }
+        state.Sessions.Add(session);
+    }
+
+    public sealed class LibraryState
+    {
+        public int Version { get; set; }
+        public int NextId { get; set; } = 1;
+        public List<Session> Sessions { get; set; } = new();
+    }
+}
