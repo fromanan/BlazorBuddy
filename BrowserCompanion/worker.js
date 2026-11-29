@@ -34,9 +34,13 @@ function webUrl(value) {
     }
 }
 
-async function capture(sender) {
-    const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
-    const groups = chrome.tabGroups ? await chrome.tabGroups.query({}) : [];
+async function capture(sender, windowId) {
+    const options = { populate: true, windowTypes: ["normal"] };
+    const windows = windowId === undefined
+        ? await chrome.windows.getAll(options)
+        : [await chrome.windows.get(windowId, { populate: true }).catch(() => null)].filter(window => window?.type === "normal");
+    if (!windows.length) return [];
+    const groups = chrome.tabGroups ? await chrome.tabGroups.query(windowId === undefined ? {} : { windowId }) : [];
     return windows
         .filter(window => window.incognito === sender.tab.incognito)
         .map((window, index) => ({
@@ -285,6 +289,9 @@ async function restore(message, sender) {
 async function dispatchBrowserCommand(message, sender) {
     switch (message.kind) {
         case "capture": return capture(sender);
+        case "captureWindow":
+            if (!standalone || !Number.isInteger(message.windowId)) throw new Error("Invalid window capture.");
+            return capture(sender, message.windowId);
         case "history": {
             if (sender.tab.incognito) return { snapshots: [], privateProfile: true };
             const { history = [], historySettings = defaultRetention } = await chrome.storage.local.get(["history", "historySettings"]);

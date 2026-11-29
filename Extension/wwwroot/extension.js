@@ -84,46 +84,169 @@
 
     function watchTabs(receiver) {
         stopWatchingTabs?.();
+        const windows = new Map();
+        const dirtyWindows = new Set();
+        const dirtyTabs = new Map();
+        const queue = [];
+        let dashboard;
         let stopped = false;
         let refreshing = false;
-        let pending = false;
         let timer;
 
-        async function refresh() {
-            timer = undefined;
-            if (stopped || refreshing || !pending) return;
+        function markTab(windowId, tab, changes) {
+            const updated = { ...tab, ...changes };
+            if (Object.keys(changes).every(key => tab[key] === updated[key])) return;
+            const window = windows.get(windowId);
+            window.tabs.set(tab.browserId, updated);
+            dirtyTabs.set(tab.browserId, { windowId, tab: updated });
+        }
 
-            pending = false;
+        function setWindow(snapshot, previous) {
+            let activeId;
+            const tabs = new Map(snapshot.tabs.map(tab => {
+                const cached = previous?.tabs.get(tab.browserId);
+                const active = JSON.parse(tab.backupMetadata).active;
+                if (active) activeId = tab.browserId;
+                return [tab.browserId, cached && !active
+                    ? { ...cached, isPinned: tab.isPinned, backupMetadata: tab.backupMetadata }
+                    : tab];
+            }));
+            windows.set(snapshot.browserId, {
+                ...snapshot,
+                title: previous?.title ?? `Window ${windows.size + 1}`,
+                tabs, activeId
+            });
+            dirtyWindows.add(snapshot.browserId);
+        }
+
+        async function syncWindow(windowId) {
+            const [snapshot] = await window.blazorBuddyExtension.send({ kind: "captureWindow", windowId });
+            if (snapshot) setWindow(snapshot, windows.get(windowId));
+            else if (windows.delete(windowId)) dirtyWindows.add(windowId);
+        }
+
+        function updateTab(tab, active = tab.active) {
+            const cached = windows.get(tab.windowId)?.tabs.get(tab.id);
+            if (!cached) return;
+
+            const changes = {
+                isPinned: tab.pinned,
+                backupMetadata: JSON.stringify({ active, groupId: tab.groupId })
+            };
+            if (active && (tab.pendingUrl || tab.url)) {
+                changes.url = tab.pendingUrl || tab.url;
+                changes.title = tab.title || tab.url;
+            }
+            markTab(tab.windowId, cached, changes);
+        }
+
+        async function activate({ tabId, windowId }) {
+            const cached = windows.get(windowId);
+            if (!cached) return;
+            const previous = cached.tabs.get(cached.activeId);
+            if (previous && cached.activeId !== tabId) {
+                const metadata = JSON.parse(previous.backupMetadata);
+                markTab(windowId, previous, { backupMetadata: JSON.stringify({ ...metadata, active: false }) });
+            }
+            cached.activeId = tabId;
+            if (!cached.tabs.has(tabId)) return;
+            const tab = await chrome.tabs.get(tabId).catch(() => null);
+            if (tab?.active) updateTab(tab);
+        }
+
+        async function flush() {
+            timer = undefined;
             refreshing = true;
             try {
-                await receiver.invokeMethodAsync("RefreshOpenTabs");
+                for (const operation of queue.splice(0)) {
+                    if (stopped) return;
+                    try {
+                        await operation();
+                    } catch (error) {
+                        if (!stopped) console.error("Could not read BlazorBuddy browser changes.", error);
+                    }
+                }
+                if (stopped || (!dirtyWindows.size && !dirtyTabs.size)) return;
+
+                const upserts = [];
+                const removed = [];
+                for (const id of dirtyWindows) {
+                    const snapshot = windows.get(id);
+                    if (snapshot) {
+                        const { activeId, ...details } = snapshot;
+                        upserts.push({ ...details, tabs: [...snapshot.tabs.values()] });
+                    }
+                    else removed.push(id);
+                }
+                const tabs = [...dirtyTabs.values()].filter(change => !dirtyWindows.has(change.windowId));
+                await receiver.invokeMethodAsync("ApplyOpenTabChanges", upserts, removed, tabs);
+                dirtyWindows.clear();
+                dirtyTabs.clear();
             } catch (error) {
-                if (!stopped) console.error("Could not refresh BlazorBuddy open tabs.", error);
+                if (!stopped) console.error("Could not apply BlazorBuddy browser changes.", error);
             } finally {
                 refreshing = false;
-                if (pending && !stopped) schedule();
+                if (queue.length && !stopped) schedule();
             }
         }
 
         function schedule() {
-            pending = true;
-            if (!refreshing && timer === undefined)
-                timer = setTimeout(refresh, 75);
+            if (!refreshing && timer === undefined) timer = setTimeout(flush, 75);
         }
 
-        function onUpdated(_id, changes) {
-            if (["url", "title", "pinned", "groupId", "status"].some(key => key in changes))
-                schedule();
+        function enqueue(operation) {
+            queue.push(operation);
+            schedule();
+        }
+
+        const pendingWindows = new Set();
+        function structureChanged(id) {
+            if (pendingWindows.has(id)) return;
+            pendingWindows.add(id);
+            enqueue(() => {
+                pendingWindows.delete(id);
+                return syncWindow(id);
+            });
         }
 
         const subscriptions = [
-            [chrome.tabs.onUpdated, onUpdated],
-            ...[
-                chrome.tabs.onCreated, chrome.tabs.onRemoved, chrome.tabs.onMoved,
-                chrome.tabs.onAttached, chrome.tabs.onDetached, chrome.tabs.onReplaced,
-                chrome.tabs.onActivated, chrome.windows.onFocusChanged,
-                chrome.tabGroups.onCreated, chrome.tabGroups.onUpdated, chrome.tabGroups.onRemoved
-            ].map(event => [event, schedule])
+            [chrome.tabs.onUpdated, (_id, changes, tab) => {
+                const cached = windows.get(tab.windowId)?.tabs.has(tab.id);
+                if (cached && ("pinned" in changes || "groupId" in changes ||
+                    (tab.active && ["url", "title", "status"].some(key => key in changes)))) {
+                    enqueue(() => updateTab(tab));
+                } else if (!cached && tab.id !== dashboard?.id && tab.incognito === dashboard?.incognito &&
+                    (tab.pendingUrl || tab.url) && ("url" in changes || tab.active && "status" in changes)) {
+                    structureChanged(tab.windowId);
+                }
+            }],
+            [chrome.tabs.onCreated, tab => structureChanged(tab.windowId)],
+            [chrome.tabs.onRemoved, (id, { windowId, isWindowClosing }) => enqueue(() => {
+                const cached = windows.get(windowId);
+                if (!cached) return;
+                if (isWindowClosing) windows.delete(windowId);
+                else if (!cached.tabs.delete(id)) return;
+                else if (!cached.tabs.size) windows.delete(windowId);
+                dirtyWindows.add(windowId);
+            })],
+            [chrome.tabs.onMoved, (_id, info) => structureChanged(info.windowId)],
+            [chrome.tabs.onAttached, (_id, info) => structureChanged(info.newWindowId)],
+            [chrome.tabs.onDetached, (_id, info) => structureChanged(info.oldWindowId)],
+            [chrome.tabs.onReplaced, added => enqueue(async () => {
+                const tab = await chrome.tabs.get(added).catch(() => null);
+                if (tab) await syncWindow(tab.windowId);
+            })],
+            [chrome.tabs.onActivated, info => enqueue(() => activate(info))],
+            [chrome.windows.onFocusChanged, id => enqueue(() => {
+                for (const [windowId, snapshot] of windows) {
+                    const metadata = JSON.parse(snapshot.backupMetadata);
+                    if (metadata.focused === (windowId === id)) continue;
+                    snapshot.backupMetadata = JSON.stringify({ ...metadata, focused: windowId === id });
+                    dirtyWindows.add(windowId);
+                }
+            })],
+            ...[chrome.tabGroups.onCreated, chrome.tabGroups.onUpdated, chrome.tabGroups.onRemoved]
+                .map(event => [event, group => structureChanged(group.windowId)])
         ];
         for (const [event, listener] of subscriptions)
             event.addListener(listener);
@@ -133,10 +256,14 @@
             for (const [event, listener] of subscriptions)
                 event.removeListener(listener);
         };
-        pending = true;
-        void refresh();
-    }
 
+        queue.push(async () => {
+            dashboard = await chrome.tabs.getCurrent();
+            const snapshots = await window.blazorBuddyExtension.send({ kind: "capture" });
+            for (const snapshot of snapshots) setWindow(snapshot);
+        });
+        void flush();
+    }
     window.blazorBuddyExtension = {
         watchTabs,
         unwatchTabs() {

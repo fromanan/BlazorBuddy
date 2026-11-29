@@ -1,5 +1,4 @@
 @inject IJSRuntime JS
-@inject IBrowserService BrowserService
 @inject ISessionService SessionService
 @implements IDisposable
 
@@ -7,6 +6,9 @@
 
 @code {
     private DotNetObjectReference<ExtensionApp>? _reference;
+    private readonly Dictionary<int, Window> _windows = new();
+
+    public sealed record TabChange(int WindowId, Tab Tab);
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -17,12 +19,44 @@
     }
 
     [JSInvokable]
-    public async Task RefreshOpenTabs()
+    public Task ApplyOpenTabChanges(List<Window> upserts, List<int> removed, List<TabChange> changes)
     {
-        var windows = await BrowserService.CaptureAsync();
-        if (_reference is not null)
-            SessionService.SetCurrentWindows(windows);
+        return InvokeAsync(() =>
+        {
+            if (_reference is null) return;
+
+            foreach (var id in removed)
+                _windows.Remove(id);
+            foreach (var incoming in upserts)
+            {
+                if (incoming.BrowserId is not int id) continue;
+                if (!_windows.TryGetValue(id, out var window))
+                {
+                    _windows.Add(id, incoming);
+                    continue;
+                }
+
+                var cached = window.Tabs.ToDictionary(tab => tab.BrowserId!.Value);
+                window.Tabs = incoming.Tabs.Select(tab =>
+                    cached.TryGetValue(tab.BrowserId!.Value, out var previous) && SameTab(previous, tab)
+                        ? previous : tab).ToList();
+                window.BackupMetadata = incoming.BackupMetadata;
+                window.IsCurrentWindow = incoming.IsCurrentWindow;
+            }
+            foreach (var (windowId, tab) in changes)
+            {
+                if (!_windows.TryGetValue(windowId, out var window)) continue;
+                var index = window.Tabs.FindIndex(previous => previous.BrowserId == tab.BrowserId);
+                if (index >= 0) window.Tabs[index] = tab;
+            }
+
+            SessionService.SetCurrentWindows(_windows.Values.ToList());
+        });
     }
+
+    private static bool SameTab(Tab first, Tab second) =>
+        first.Url == second.Url && first.Title == second.Title && first.IsPinned == second.IsPinned &&
+        first.BackupMetadata == second.BackupMetadata;
 
     public void Dispose()
     {
