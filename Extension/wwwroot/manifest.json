@@ -15,9 +15,9 @@
   "action": {
     "default_title": "Open BlazorBuddy",
     "default_icon": {
-      "16": "img/logo/logo_16x16.png",
-      "24": "img/logo/logo_24x24.png",
-      "32": "img/logo/logo_32x32.png"
+      "16": "img/logo/toolbar-lavender-dots-16.png",
+      "24": "img/logo/toolbar-lavender-dots-24.png",
+      "32": "img/logo/toolbar-lavender-dots-32.png"
     }
   },
   "content_security_policy": {
