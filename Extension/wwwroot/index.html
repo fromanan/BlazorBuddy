@@ -7,11 +7,17 @@
     <base href="/">
     <link rel="icon" href="favicon.png">
     <link rel="stylesheet" href="css/bootstrap/bootstrap.min.css">
+    <link rel="stylesheet" href="startup.css">
     <link rel="stylesheet" href="css/site.css">
     <link rel="stylesheet" href="BlazorBuddy.Extension.styles.css">
 </head>
 <body>
-    <div id="app">Loading BlazorBuddy…</div>
+    <div id="app">
+        <div class="startup-loader" role="status">
+            <span class="startup-spinner" aria-hidden="true"></span>
+            <span class="startup-label">Loading BlazorBuddy…</span>
+        </div>
+    </div>
     <script src="js/context-menu/blazor-context-menu.min.js"></script>
     <script src="js/context-menu/triggers.js"></script>
     <script src="js/transfer.js"></script>
