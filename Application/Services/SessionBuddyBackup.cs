@@ -10,6 +10,8 @@ namespace Application.Services;
 
 internal static class SessionBuddyBackup
 {
+    public const string DeletedCollectionsProperty = "blazorBuddyDeletedCollections";
+
     public static bool IsBackup(JsonElement value) => value.ValueKind == JsonValueKind.Object &&
         ((value.TryGetProperty("format", out var format) && format.ValueKind == JsonValueKind.String &&
           format.GetString() is "nxs.json.v1" or "nxs.json.v2") ||
@@ -26,10 +28,12 @@ internal static class SessionBuddyBackup
             backupId = Guid.NewGuid().ToString("N"),
             created = DateTimeOffset.UtcNow,
             source = new { type = "client", id = "BlazorBuddy", version = "1", language = CultureInfo.CurrentUICulture.Name, ua = "BlazorBuddy" },
-            collections = sessions.Where(session => session.SessionType != SessionType.Previous)
+            collections = sessions.Where(session => session.SessionType is SessionType.Saved or SessionType.Updated)
                 .Select(session => WriteCollection(session, collectionIds)).ToArray(),
             history = sessions.Where(session => session.SessionType == SessionType.Previous)
-                .Select(session => WriteHistory(session, historyIds)).ToArray()
+                .Select(session => WriteHistory(session, historyIds)).ToArray(),
+            blazorBuddyDeletedCollections = sessions.Where(session => session.SessionType == SessionType.DeletedCollection)
+                .Select(session => WriteCollection(session, collectionIds)).ToArray()
         };
     }
 

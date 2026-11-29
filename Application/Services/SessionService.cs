@@ -301,10 +301,11 @@ public class SessionService : ISessionService
             sessions = await _databaseService.RestoreSessionsAsync(sessions);
         else
             await _databaseService.AddSessionsAsync(sessions);
-        foreach (var session in sessions)
+        var visibleSessions = sessions.Where(session => session.SessionType != SessionType.DeletedCollection).ToList();
+        foreach (var session in visibleSessions)
             RegisterSession(session);
-        if (sessions.Count > 0)
-            UpdateSelection(sessions[0].Id);
+        if (visibleSessions.Count > 0)
+            UpdateSelection(visibleSessions[0].Id);
         SessionsUpdated();
         return sessions.Count;
     }

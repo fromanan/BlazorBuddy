@@ -99,12 +99,17 @@ public class DatabaseService : IDatabaseService
         await transaction.CommitAsync();
     }
 
-    public async Task<List<Session>> GetSessionsAsync()
+    public Task<List<Session>> GetSessionsAsync() => ReadSessionsAsync(includeDeletedCollections: false);
+
+    public Task<List<Session>> GetBackupSessionsAsync() => ReadSessionsAsync(includeDeletedCollections: true);
+
+    private async Task<List<Session>> ReadSessionsAsync(bool includeDeletedCollections)
     {
         await _migration.Value;
         await using var context = await _factory.CreateDbContextAsync();
         return await context.Sessions.AsNoTracking()
-            .Where(session => session.SessionType != SessionType.Current && session.SessionType != SessionType.DeletedHistory && session.SessionType != SessionType.DeletedCollection)
+            .Where(session => session.SessionType != SessionType.Current && session.SessionType != SessionType.DeletedHistory &&
+                (includeDeletedCollections || session.SessionType != SessionType.DeletedCollection))
             .OrderBy(session => session.Id)
             .Include(session => session.Windows.OrderBy(window => window.SortPosition).ThenBy(window => window.Id))
             .ThenInclude(window => window.Tabs.OrderBy(tab => tab.SortPosition).ThenBy(tab => tab.Id))

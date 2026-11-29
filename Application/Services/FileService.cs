@@ -55,7 +55,7 @@ public class FileService : IFileService
 
     public async Task BackupAsync()
     {
-        var sessions = await _database.GetSessionsAsync();
+        var sessions = await _database.GetBackupSessionsAsync();
         await DownloadAsync("backup", SessionBuddyBackup.Create(sessions));
     }
 
@@ -97,6 +97,10 @@ public class FileService : IFileService
                 }
                 sessions.AddRange(Items(history).Where(item => item.ValueKind == JsonValueKind.Object)
                     .Select(item => ReadSession(item, SessionType.Previous, now, backupOnly)));
+                if (backupOnly)
+                    sessions.AddRange(Items(Property(root, SessionBuddyBackup.DeletedCollectionsProperty))
+                        .Where(item => item.ValueKind == JsonValueKind.Object)
+                        .Select(item => ReadSession(item, SessionType.DeletedCollection, now, restoring: true)));
             }
             else if (root.ValueKind == JsonValueKind.Array)
             {

@@ -20,7 +20,8 @@ Move an existing library to the extension using **Back up** and **Restore backup
 
 Select **Import** in the toolbar to select a file or paste text. BlazorBuddy accepts Session Buddy 4.1.2 collection JSON and backup records, legacy session JSON, Session Buddy collection CSV, and text containing HTTP or HTTPS links. Imports add entries to the existing library. Repeated imports can add duplicates.
 
-**Export** downloads collection JSON with titles, folders, links and pinned state. **Back up** downloads a Session Buddy-compatible backup containing collections and history. Use **Restore backup** to add entries from that file, a Session Buddy backup, or an older BlazorBuddy backup. Repeating a restore skips entries already restored from that backup.
+**Export** downloads collection JSON with titles, folders, links and pinned state. **Back up** downloads a Session Buddy-compatible backup containing collections and history. Use **Restore backup** to add entries from that file, a Session Buddy backup, or an older BlazorBuddy backup. Repeating a restore skips entries already restored from that backup. BlazorBuddy also backs up deleted collections. After restoring a BlazorBuddy backup, open
+**Deleted collections** to recover them.
 
 ## Connect Chromium to the Blazor Server app
 

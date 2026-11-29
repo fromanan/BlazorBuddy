@@ -7,6 +7,7 @@ public interface IDatabaseService
     Task AddSessionsAsync(IReadOnlyList<Session> sessions);
     Task<List<Session>> RestoreSessionsAsync(IReadOnlyList<Session> sessions);
     Task<List<Session>> GetSessionsAsync();
+    Task<List<Session>> GetBackupSessionsAsync();
     Task MergeHistoryAsync(List<Session> snapshots, int? maxSnapshots = null, int? maxAgeDays = null);
     Task<Session?> EditSessionAsync(int id, Action<Session> edit);
     Task DeleteSessionAsync(int id);

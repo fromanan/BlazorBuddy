@@ -52,9 +52,15 @@ public sealed class IndexedDbLibrary(IJSRuntime js) : IDatabaseService
         return restored;
     });
 
-    public async Task<List<Session>> GetSessionsAsync() =>
+    public Task<List<Session>> GetSessionsAsync() => ReadSessionsAsync(includeDeletedCollections: false);
+
+    public Task<List<Session>> GetBackupSessionsAsync() => ReadSessionsAsync(includeDeletedCollections: true);
+
+    private async Task<List<Session>> ReadSessionsAsync(bool includeDeletedCollections) =>
         (await ReadAsync()).Sessions.Where(session => session.SessionType is not
-            (SessionType.Current or SessionType.DeletedHistory or SessionType.DeletedCollection)).OrderBy(session => session.Id).ToList();
+            (SessionType.Current or SessionType.DeletedHistory) &&
+            (includeDeletedCollections || session.SessionType != SessionType.DeletedCollection))
+            .OrderBy(session => session.Id).ToList();
 
     public Task MergeHistoryAsync(List<Session> snapshots, int? maxSnapshots = null, int? maxAgeDays = null) =>
         ChangeAsync(state =>
