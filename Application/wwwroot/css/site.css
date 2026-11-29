@@ -10,6 +10,12 @@
     --workspace-background: #eef3f9;
     --workspace-ink: #203451;
     --workspace-border: #d3deec;
+    --navigation-surface: #23344a;
+    --navigation-raised: #293e57;
+    --navigation-inset: #192638;
+    --navigation-hover: #354d67;
+    --navigation-selection: #31526d;
+    --navigation-ink: #e3ebf6;
 }
 
 html, body {
@@ -90,16 +96,11 @@ a, .link-color {
 }
 
 div.nav-main {
-    /*background-color: color-mix(in srgb, rgb(5, 39, 103) 60%, black);*/
-    background-color: rgb(5, 39, 103);
+    background-color: var(--navigation-raised);
 }
 
-/*div.nav-main > button.icon-button {
-    background-color: hsla(0, 0%, 80%, 0.2);
-}*/
-
-div.nav-main > button.icon-button:hover {
-    background-color: hsla(205, 83%, 59%, 0.8);
+div.nav-main > button.icon-button:enabled:hover {
+    background-color: var(--navigation-hover);
 }
 
 div.page-title > a > h1 {
@@ -559,9 +560,9 @@ button[selected], button[selected]:hover {
 
 .nav-main {
     --control-text: #fff;
-    --control-background: #173c76;
+    --control-background: var(--navigation-inset);
     --control-border: #7693bc;
-    --control-hover: #27518d;
+    --control-hover: var(--navigation-hover);
     --control-focus: #c2dcff;
 }
 
@@ -626,7 +627,7 @@ button[selected], button[selected]:hover {
         color-scheme: dark;
         --workspace-primary-rgb: 227, 235, 246;
         --workspace-secondary-rgb: 169, 186, 210;
-        --workspace-background: #141c2a;
+        --workspace-background: #171c29;
         --workspace-ink: #e3ebf6;
         --workspace-border: #344459;
     }
@@ -636,24 +637,12 @@ button[selected], button[selected]:hover {
         color: var(--workspace-ink);
     }
 
-    .page > .sidebar {
-        background: #202a3e;
-    }
-
     :is(.page main) {
         --control-text: #e3ebf6;
         --control-background: #233147;
         --control-border: #586d89;
         --control-hover: #304764;
         --control-focus: #a4d8ed;
-    }
-
-    .page main .nav-main {
-        --control-text: #fff;
-        --control-background: #173c76;
-        --control-border: #7693bc;
-        --control-hover: #27518d;
-        --control-focus: #c2dcff;
     }
 
     ul.window-list > li.window {
@@ -672,9 +661,13 @@ button[selected], button[selected]:hover {
         background-color: #304764;
     }
 
-    .page main .content button.icon-button,
+    .page main .content button.icon-button {
+        color: var(--workspace-ink);
+        border-radius: 4px;
+    }
 
-    .page main .content button.icon-button:enabled:hover {
-        background-color: #cfb89b;
+    .page main .content button.icon-button:disabled {
+        color: rgb(var(--workspace-secondary-rgb));
+        background-color: transparent;
     }
 }

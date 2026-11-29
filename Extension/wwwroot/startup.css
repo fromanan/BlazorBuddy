@@ -33,7 +33,7 @@
 @media (prefers-color-scheme: dark) {
     .startup-loader {
         color: #a4d8ed;
-        background: #141c2a;
+        background: #171c29;
     }
 
     .startup-spinner {
@@ -44,6 +44,11 @@
 
 @media (prefers-reduced-motion: reduce) {
     .startup-spinner {
-        animation: none;
+        animation: startup-pulse 1.8s ease-in-out infinite alternate;
     }
+}
+
+@keyframes startup-pulse {
+    from { opacity: 0.55; }
+    to { opacity: 1; }
 }
