@@ -5,3 +5,6 @@
 **/[Oo]bj
 
 **.DotSettings.user
+
+# Local chunk-review receipts
+/.ai/staging/chunk-pass-*/
