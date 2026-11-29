@@ -584,14 +584,38 @@ dialog button.dialog-close {
     --control-focus: #c2dcff;
 }
 
-.nav-main > .nav-main {
-    flex-wrap: wrap;
-    gap: 4px;
-}
-
-.page main .nav-main.top-row {
+.page main > .nav-main.top-row {
+    display: flex;
     height: auto;
     min-height: 3.5rem;
+    padding-block: 0.35rem;
+    justify-content: flex-start;
+}
+
+.page main > .nav-main > .nav-main.top-row {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    padding-inline: 0 !important;
+    border: 0;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 4px 6px;
+}
+
+.nav-main > .nav-main > .spacer {
+    display: none;
+}
+
+.nav-main > .nav-main > select {
+    width: 11rem;
+}
+
+@media (min-width: 641px) {
+    .page > .sidebar {
+        flex: 0 0 clamp(12rem, 23vw, 17rem);
+    }
 }
 
 :is(.nav-main, .page main, #dialogs) :is(button:not(.nostyle, .btn, .dialog-close), select, textarea, input[type="text"]) {
@@ -623,4 +647,65 @@ dialog button.dialog-close {
 :is(.nav-main, .page main, #dialogs) :is(button:not(.nostyle, .btn, .dialog-close), select, textarea, input[type="text"]):disabled {
     background-color: var(--control-background);
     opacity: 0.55;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        color-scheme: dark;
+        --bs-primary-rgb: 227, 235, 246;
+        --bs-secondary-rgb: 169, 186, 210;
+        --workspace-background: #141c2a;
+        --workspace-ink: #e3ebf6;
+        --workspace-border: #344459;
+    }
+
+    body, dialog {
+        background-color: var(--workspace-background);
+        color: var(--workspace-ink);
+    }
+
+    .page > .sidebar {
+        background: #202a3e;
+    }
+
+    :is(.page main, #dialogs) {
+        --control-text: #e3ebf6;
+        --control-background: #233147;
+        --control-border: #586d89;
+        --control-hover: #304764;
+        --control-focus: #a4d8ed;
+    }
+
+    .page main .nav-main {
+        --control-text: #fff;
+        --control-background: #173c76;
+        --control-border: #7693bc;
+        --control-hover: #27518d;
+        --control-focus: #c2dcff;
+    }
+
+    ul.window-list > li.window {
+        background-color: #1c283b;
+    }
+
+    .session-subtitle-bar {
+        color: rgb(var(--bs-secondary-rgb));
+    }
+
+    a, .btn-link, .link-color {
+        color: #a4d8ed;
+    }
+
+    .page main button.highlight:enabled:hover {
+        background-color: #304764;
+    }
+
+    .page main .content button.icon-button,
+    dialog button.dialog-close {
+        filter: invert(1);
+    }
+
+    .page main .content button.icon-button:enabled:hover {
+        background-color: #cfb89b;
+    }
 }
