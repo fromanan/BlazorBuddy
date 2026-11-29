@@ -6,7 +6,10 @@
 /* Default Properties */
 :root {
     --bs-primary-rgb: 0, 0, 0;
-    --bs-secondary-rgb: hsl(0, 0%, 66%);
+    --bs-secondary-rgb: 94, 110, 131;
+    --workspace-background: #eef3f9;
+    --workspace-ink: #203451;
+    --workspace-border: #d3deec;
 }
 
 html, body {
@@ -26,11 +29,11 @@ hr {
 }
 
 .text-primary {
-    color: var(--bs-primary-rgb) !important;
+    color: rgb(var(--bs-primary-rgb)) !important;
 }
 
 .text-secondary {
-    color: var(--bs-secondary-rgb) !important;
+    color: rgb(var(--bs-secondary-rgb)) !important;
 }
 
 .nostyle, .nostyle:hover {
@@ -106,7 +109,9 @@ div.nav-main > button.icon-button:hover {
 }
 
 div.page-title > a > h1 {
-    color: hsl(0, 0%, 30%);
+    color: var(--workspace-ink);
+    font-size: 1.6rem;
+    overflow-wrap: anywhere;
 }
 
 button.window-title, button.window-title:hover {
@@ -126,8 +131,39 @@ button.window-title, div.window-counts {
         #258cfb;
 }
 
+.page main {
+    min-width: 0;
+    background: var(--workspace-background);
+}
+
 .content {
-    padding-top: 1.1rem;
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+}
+
+.session-title-bar {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    padding-bottom: 0.65rem;
+}
+
+.session-title-bar .icons,
+.collection-organization {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.session-title-bar .icons {
+    margin-top: 0;
+}
+
+.session-subtitle-bar {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    color: #52637b;
 }
 
 .valid.modified:not([type=checkbox]) {
@@ -195,42 +231,52 @@ div.align-left {
     float: left;
 }
 
-div.selected-session span.text-secondary {
-    color: rgb(255, 255, 255) !important;
-}
-
 div.session-section {
-    margin-bottom: 10px;
+    margin-bottom: 1.35rem;
 }
 
 div.session-row {
-    color: white;
-    padding: 10px 20px;
-    margin-bottom: 10px;
-    background-color: hsla(0, 0%, 94%, 0.4);
-    border-bottom: 1px solid hsla(0, 0%, 0%, 0.09);
-    border-radius: 4px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: #fff;
+    padding: 9px 12px;
+    margin-bottom: 6px;
+    background-color: rgba(255, 255, 255, 0.11);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    font-weight: 500;
+    text-align: left;
+    overflow-wrap: anywhere;
 }
 
-div.selected-session {
-    background-color: hsl(0, 0%, 44%);
+button:hover > .session-row {
+    background-color: rgba(255, 255, 255, 0.19);
+    cursor: pointer;
 }
 
-.session-row:active, .session-row:focus {
-    background-color: hsla(205, 83%, 59%, 0.8);
+div.selected-session,
+button:hover > .selected-session {
+    background-color: #1d5474;
+    border-color: #81c7dd;
+    box-shadow: inset 3px 0 #81c7dd;
 }
 
 h5.session-title {
-    color: white;
-    font-size: 16px;
-    font-weight: 300;
-    margin-bottom: 10px;
+    color: #d0e0f4;
+    font-size: 12px;
+    font-weight: 700;
+    margin: 0 0 8px;
 }
 
-ul.window-list > li {
-    margin: 10px 0;
+ul.window-list > li.window {
+    margin: 0 0 1rem;
+    padding: 0.7rem 0.85rem 0.4rem;
+    background: #fff;
+    border: 1px solid var(--workspace-border);
+    border-radius: 6px;
+    overflow-wrap: anywhere;
+}
+
+ul.window-list > li.selected-window {
+    border-color: #78a4d2;
 }
 
 ul.tab-list > li {
@@ -297,7 +343,7 @@ li.tab:hover > a > img.tab-close {
 }
 
 ul.window-list {
-    margin-left: 25px;
+    padding-inline-start: 2.3rem;
 }
 
 div.icons {
@@ -419,7 +465,9 @@ div.blazor-context-menu hr.blazor-context-menu__separator__hr {
 }
 
 div.session-row .text-secondary {
+    color: #d8e6f6 !important;
     font-size: 11px;
+    font-weight: 400;
 }
 
 div.session-row:not(.text-secondary) {
@@ -508,6 +556,15 @@ dialog button.dialog-close {
     width: 32px;
     height: 32px;
     overflow: visible;
+}
+
+.sidebar input.search-bar {
+    border-radius: 6px;
+}
+
+.sidebar :is(input, button):focus-visible {
+    outline: 2px solid #b9e8f5;
+    outline-offset: 2px;
 }
 
 /* Native controls in the toolbar, collection view, and dialogs. */
