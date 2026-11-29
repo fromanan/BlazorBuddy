@@ -6,7 +6,20 @@
   "permissions": ["tabs", "tabGroups", "storage", "alarms", "unlimitedStorage"],
   "background": { "service_worker": "worker.js" },
   "options_ui": { "page": "pair.html", "open_in_tab": true },
-  "action": { "default_title": "Open BlazorBuddy" },
+  "icons": {
+    "16": "img/logo/logo_16x16.png",
+    "32": "img/logo/logo_32x32.png",
+    "48": "img/logo/logo_48x48.png",
+    "128": "img/logo/logo_128x128.png"
+  },
+  "action": {
+    "default_title": "Open BlazorBuddy",
+    "default_icon": {
+      "16": "img/logo/logo_16x16.png",
+      "24": "img/logo/logo_24x24.png",
+      "32": "img/logo/logo_32x32.png"
+    }
+  },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
   }
