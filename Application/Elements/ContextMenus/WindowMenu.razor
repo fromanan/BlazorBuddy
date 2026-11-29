@@ -4,52 +4,52 @@
 
 <ContextMenu Id="@ContextMenuId.WINDOW">
     <div id="window-current-menu" hidden="@(!IsCurrent)">
-        <Item OnClick="@OnSaveClicked">
+        <MenuAction OnClick="@OnSaveClicked">
             Save
-        </Item>
-        <Item OnClick="@OnSaveCloseClicked">
+        </MenuAction>
+        <MenuAction OnClick="@OnSaveCloseClicked">
             Save & Close
-        </Item>
+        </MenuAction>
         <Separator/>
-        <Item OnClick="@OnFocusClicked">
+        <MenuAction OnClick="@OnFocusClicked">
             Focus
-        </Item>
+        </MenuAction>
         <Separator/>
-        <Item OnClick="@OnCloseClicked">
+        <MenuAction OnClick="@OnCloseClicked">
             Close
-        </Item>
+        </MenuAction>
     </div>
     <div id="window-other-menu" hidden="@(IsCurrent)">
-        <Item OnClick="@OnCopyClicked">
+        <MenuAction OnClick="@OnCopyClicked">
             Copy to New Session
-        </Item>
-        <Item OnClick="@OnMoveClicked">
+        </MenuAction>
+        <MenuAction OnClick="@OnMoveClicked">
             Move to New Session
-        </Item>
+        </MenuAction>
         <Separator/>
-        <Item OnClick="@OnOpenClicked">
+        <MenuAction OnClick="@OnOpenClicked">
             Open
-        </Item>
-        <Item OnClick="@OnOpenIncognitoClicked">
+        </MenuAction>
+        <MenuAction OnClick="@OnOpenIncognitoClicked">
             Open Incognito
-        </Item>
-        <Item OnClick="@OnOpenTabsClicked">
+        </MenuAction>
+        <MenuAction OnClick="@OnOpenTabsClicked">
             Open Tabs
-        </Item>
+        </MenuAction>
         <Separator/>
-        <Item OnClick="@OnRenameClicked">
+        <MenuAction OnClick="@OnRenameClicked">
             Rename
-        </Item>
-        <Item OnClick="@OnMakeIncognitoClicked" hidden="@(!IsIncognito)">
+        </MenuAction>
+        <MenuAction OnClick="@OnMakeIncognitoClicked" hidden="@(!IsIncognito)">
             Make Incognito
-        </Item>
-        <Item OnClick="@OnRemoveIncognitoClicked" hidden="@(IsIncognito)">
+        </MenuAction>
+        <MenuAction OnClick="@OnRemoveIncognitoClicked" hidden="@(IsIncognito)">
             Remove Incognito
-        </Item>
+        </MenuAction>
         <Separator/>
-        <Item OnClick="@OnDeleteClicked">
+        <MenuAction OnClick="@OnDeleteClicked">
             Delete
-        </Item>
+        </MenuAction>
     </div>
 </ContextMenu>
 
@@ -81,64 +81,64 @@
         }
     }
 
-    private async Task OnSaveClicked(ItemClickEventArgs args)
+    private async Task OnSaveClicked()
     {
         await DialogService.ShowDialogAsync(DialogId.Save, OnModalSubmit);
     }
 
-    private async Task OnSaveCloseClicked(ItemClickEventArgs args)
+    private async Task OnSaveCloseClicked()
     {
         await DialogService.ShowDialogAsync(DialogId.Save, OnModalSubmit);
     }
 
-    private void OnFocusClicked(ItemClickEventArgs args)
+    private void OnFocusClicked()
     {
         LayoutService.FocusWindow(-1);
     }
 
-    private Task OnCloseClicked(ItemClickEventArgs args) => SessionService.CloseWindow(-1, -1);
+    private Task OnCloseClicked() => SessionService.CloseWindow(-1, -1);
 
-    private void OnCopyClicked(ItemClickEventArgs args)
+    private void OnCopyClicked()
     {
         
     }
 
-    private void OnMoveClicked(ItemClickEventArgs args)
+    private void OnMoveClicked()
     {
         
     }
 
-    private void OnOpenClicked(ItemClickEventArgs args)
+    private void OnOpenClicked()
     {
         
     }
 
-    private void OnOpenIncognitoClicked(ItemClickEventArgs args)
+    private void OnOpenIncognitoClicked()
     {
         
     }
 
-    private void OnOpenTabsClicked(ItemClickEventArgs args)
+    private void OnOpenTabsClicked()
     {
         
     }
 
-    private void OnRenameClicked(ItemClickEventArgs args)
+    private void OnRenameClicked()
     {
         
     }
 
-    private void OnMakeIncognitoClicked(ItemClickEventArgs args)
+    private void OnMakeIncognitoClicked()
     {
         
     }
 
-    private void OnRemoveIncognitoClicked(ItemClickEventArgs args)
+    private void OnRemoveIncognitoClicked()
     {
         
     }
 
-    private void OnDeleteClicked(ItemClickEventArgs args)
+    private void OnDeleteClicked()
     {
         
     }

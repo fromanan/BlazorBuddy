@@ -1,0 +1,26 @@
+@inject IJSRuntime JS
+
+<li @ref="_element" class="@ItemClass" hidden="@Hidden">
+    <button type="button" class="nostyle full" disabled="@(!Enabled)" @onclick="ActivateAsync">
+        @ChildContent
+    </button>
+</li>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+    [Parameter] public bool Enabled { get; set; } = true;
+    [Parameter] public bool Hidden { get; set; }
+
+    private ElementReference _element;
+    private string ItemClass => Enabled
+        ? "blazor-context-menu__item blazor-context-menu__item--default"
+        : "blazor-context-menu__item blazor-context-menu__item--default-disabled";
+
+    private async Task ActivateAsync()
+    {
+        if (!Enabled || Hidden) return;
+        await JS.InvokeVoidAsync("blazorBuddyMenus.hideFor", _element);
+        await OnClick.InvokeAsync();
+    }
+}

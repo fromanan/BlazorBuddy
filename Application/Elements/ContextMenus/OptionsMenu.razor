@@ -4,29 +4,29 @@
 @inject IJSRuntime JS
 
 <ContextMenu Id="@ContextMenuId.OPTIONS">
-    <Item OnClick="@OnRenameSession" Enabled="@(!IsPrevious)">
+    <MenuAction OnClick="@OnRenameSession" Enabled="@(!IsPrevious)">
         Rename
-    </Item>
-    <Item OnClick="@OnDuplicateSession" Enabled="@(!IsPrevious)">
+    </MenuAction>
+    <MenuAction OnClick="@OnDuplicateSession" Enabled="@(!IsPrevious)">
         Duplicate
-    </Item>
-    <Item OnClick="@OnDeleteSession">
+    </MenuAction>
+    <MenuAction OnClick="@OnDeleteSession">
         Delete
-    </Item>
+    </MenuAction>
     <Separator/>
-    <Item OnClick="@(_ => LayoutService.ChangeSortOrder(SortOrder.Default))">Manual order</Item>
-    <Item OnClick="@OnSortByTitle" Enabled="@(!IsPrevious)">
+    <MenuAction OnClick="@(() => LayoutService.ChangeSortOrder(SortOrder.Default))">Manual order</MenuAction>
+    <MenuAction OnClick="@OnSortByTitle" Enabled="@(!IsPrevious)">
         Sort by title
-    </Item>
-    <Item OnClick="@OnSortByUrl" Enabled="@(!IsPrevious)">
+    </MenuAction>
+    <MenuAction OnClick="@OnSortByUrl" Enabled="@(!IsPrevious)">
         Sort by URL
-    </Item>
-    <Item OnClick="@OnUnifyWindows" Enabled="@(!IsPrevious)">
+    </MenuAction>
+    <MenuAction OnClick="@OnUnifyWindows" Enabled="@(!IsPrevious)">
         Unify windows
-    </Item>
-    <Item OnClick="@OnOverwriteSession" Enabled="@(!IsPrevious)">
+    </MenuAction>
+    <MenuAction OnClick="@OnOverwriteSession" Enabled="@(!IsPrevious)">
         Overwrite with current
-    </Item>
+    </MenuAction>
 </ContextMenu>
 
 @code
@@ -39,39 +39,39 @@
     
     #region Event Handlers
 
-    private async Task OnRenameSession(ItemClickEventArgs args)
+    private async Task OnRenameSession()
     {
         await DialogService.ShowDialogAsync(DialogId.Rename, OnModalSubmit);
     }
 
-    private async Task OnDuplicateSession(ItemClickEventArgs args)
+    private async Task OnDuplicateSession()
     {
         await SessionService.DuplicateSession(-1, string.Empty);
     }
 
-    private async Task OnDeleteSession(ItemClickEventArgs args)
+    private async Task OnDeleteSession()
     {
         var id = SessionService.SelectedSessionId;
         if (id > 0 && await JS.InvokeAsync<bool>("confirm", "Delete this saved entry?"))
             await SessionService.DeleteSession(id);
     }
     
-    private void OnSortByTitle(ItemClickEventArgs args)
+    private void OnSortByTitle()
     {
         LayoutService.ChangeSortOrder(SortOrder.Title);
     }
     
-    private void OnSortByUrl(ItemClickEventArgs args)
+    private void OnSortByUrl()
     {
         LayoutService.ChangeSortOrder(SortOrder.Url);
     }
 
-    private async Task OnUnifyWindows(ItemClickEventArgs args)
+    private async Task OnUnifyWindows()
     {
         await SessionService.UnifyWindows(-1);
     }
 
-    private void OnOverwriteSession(ItemClickEventArgs args)
+    private void OnOverwriteSession()
     {
         SessionService.OverwriteSession(-1);
     }

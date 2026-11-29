@@ -62,13 +62,18 @@ public class ContextMenuService : IContextMenuService
 
         void _RenderFragment(RenderTreeBuilder builder)
         {
-            builder.OpenComponent<ContextMenuTrigger>(0);
-            builder.AddAttribute(1, nameof(ContextMenuTrigger.MenuId), id);
-            builder.AddAttribute(2, nameof(ContextMenuTrigger.MouseButtonTrigger), trigger);
-            builder.AddAttribute(3, nameof(ContextMenuTrigger.CssClass), $"context-menu-trigger {cssClass}");
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", $"context-menu-trigger {cssClass}");
+            builder.AddAttribute(2, "data-context-menu", id);
+            if (trigger.HasFlag(MouseButtonTrigger.Left))
+                builder.AddAttribute(3, "data-menu-click", "true");
+            if (trigger.HasFlag(MouseButtonTrigger.Right))
+                builder.AddAttribute(4, "data-menu-contextmenu", "true");
+            if (trigger.HasFlag(MouseButtonTrigger.DoubleClick))
+                builder.AddAttribute(5, "data-menu-dblclick", "true");
             if (childContent is not null)
-                builder.AddContent(4, childContent);
-            builder.CloseComponent();
+                builder.AddContent(6, childContent);
+            builder.CloseElement();
         }
     }
 

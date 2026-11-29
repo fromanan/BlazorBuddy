@@ -3,15 +3,15 @@
 @inject IJSRuntime JS
 
 <ContextMenu Id="@ContextMenuId.OPEN">
-    <Item OnClick="OpenOriginalAsync">Open in original windows</Item>
-    <Item OnClick="OpenOneAsync">Open in one window</Item>
-    <Item OnClick="OpenCurrentAsync">Open in this window</Item>
+    <MenuAction OnClick="OpenOriginalAsync">Open in original windows</MenuAction>
+    <MenuAction OnClick="OpenOneAsync">Open in one window</MenuAction>
+    <MenuAction OnClick="OpenCurrentAsync">Open in this window</MenuAction>
 </ContextMenu>
 
 @code {
-    private Task OpenOriginalAsync(ItemClickEventArgs args) => RestoreAsync("original");
-    private Task OpenOneAsync(ItemClickEventArgs args) => RestoreAsync("one");
-    private Task OpenCurrentAsync(ItemClickEventArgs args) => RestoreAsync("current");
+    private Task OpenOriginalAsync() => RestoreAsync("original");
+    private Task OpenOneAsync() => RestoreAsync("one");
+    private Task OpenCurrentAsync() => RestoreAsync("current");
 
     private async Task RestoreAsync(string destination)
     {
