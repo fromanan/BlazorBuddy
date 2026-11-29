@@ -2,10 +2,6 @@
 @inject ILayoutService LayoutService
 @inject IContextMenuService ContextMenuService
 @inject IDatabaseService DatabaseService
-@inject RootContext RootContext
-@inject SessionContext SessionContext
-@inject WindowContext WindowContext
-@inject TabContext TabContext
 
 @page "/"
 
@@ -25,8 +21,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await RootContext.Initialize(SessionContext, WindowContext, TabContext);
-        await DatabaseService.Initialize(RootContext);
         await SessionService.Initialize(ContextMenuService, DatabaseService);
     }
 

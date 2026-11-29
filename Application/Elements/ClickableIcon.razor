@@ -1,6 +1,6 @@
-﻿<a class="clickable" @onclick="@ClickAction">
+﻿<button type="button" class="nostyle clickable" aria-label="@Label" @onclick="@ClickAction">
     <MiniIcon Url="@Url" Class="@IconClass"/>
-</a>
+</button>
 
 @code
 {
@@ -17,7 +17,10 @@
     public string Link { get; set; } = "#";
     
     [Parameter]
-    public required Action<MouseEventArgs> ClickAction { get; set; }
+    public EventCallback<MouseEventArgs> ClickAction { get; set; }
+
+    [Parameter]
+    public string? Label { get; set; }
     
     [Parameter]
     public RenderFragment? ChildContent { get; set; }

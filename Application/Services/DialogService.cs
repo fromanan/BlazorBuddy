@@ -10,14 +10,19 @@ public class DialogService : IDialogService
 {
     #region Data Members
 
-    private static readonly Dictionary<string, RenderFragment> _DialogFragments = new()
+    private readonly Dictionary<string, Dialog> _Dialogs = new();
+    private readonly Dictionary<string, RenderFragment> _DialogFragments;
+
+    public DialogService()
     {
-        { DialogId.Save,    RenderDialog<SaveModal>(DialogId.Save)      },
-        { DialogId.Rename,  RenderDialog<RenameDialog>(DialogId.Rename) },
-        { DialogId.Import,  RenderDialog<ImportDialog>(DialogId.Import) }
-    };
-    
-    private static readonly Dictionary<string, Dialog> _Dialogs = new();
+        _DialogFragments = new()
+        {
+            { DialogId.Save, RenderDialog<SaveModal>(DialogId.Save) },
+            { DialogId.Rename, RenderDialog<RenameDialog>(DialogId.Rename) },
+            { DialogId.Import, RenderDialog<ImportDialog>(DialogId.Import) },
+            { DialogId.Restore, RenderDialog<ImportDialog>(DialogId.Restore) }
+        };
+    }
 
     #endregion
 
@@ -57,7 +62,7 @@ public class DialogService : IDialogService
 
     #region Private Methods
 
-    private static RenderFragment RenderDialog<T>(string id) where T : Dialog
+    private RenderFragment RenderDialog<T>(string id) where T : Dialog
     {
         return _RenderFragment;
 

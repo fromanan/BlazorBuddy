@@ -14,9 +14,18 @@ public class Tab : IEntity<Tab>
     [DatabaseGenerated(DatabaseGeneratedOption.Identity), Key, Column("id")]
     public int Id { get; set; }
     
+    [Column("sort_position")]
+    public int SortPosition { get; set; }
+
+    [Column("backup_metadata")]
+    public string? BackupMetadata { get; set; }
+
     [Column("title")]
     public string? Title { get; set; }
     
+    [Column("is_pinned")]
+    public bool IsPinned { get; set; }
+
     [Column("url")]
     public string? Url { get; set; }
     
@@ -36,6 +45,7 @@ public class Tab : IEntity<Tab>
         Id = -1; //< Do not copy the id, this will cause database conflicts
         Title = other.Title;
         Url = other.Url;
+        IsPinned = other.IsPinned;
     }
 
     #endregion

@@ -1,53 +1,27 @@
 ﻿@inject IBrowserService BrowserService
+@inject ISessionService SessionService
+@inject IJSRuntime JS
 
 <ContextMenu Id="@ContextMenuId.OPEN">
-    <Item>
-        <IconButton Class="icon-open-all context-menu-icon" ClickAction="@OpenAllClicked">
-            Open @TabCountString
-        </IconButton>
-    </Item>
-    <Item>
-        <IconButton Class="icon-open-one context-menu-icon" ClickAction="@OpenOneClicked">
-            Open @TabCountString in <b>one window</b>
-        </IconButton>
-    </Item>
-    <Item>
-        <IconButton Class="icon-open-this context-menu-icon" ClickAction="@OpenThisClicked">
-            Open @TabCountString in <b>this window</b>
-        </IconButton>
-    </Item>
+    <Item OnClick="OpenOriginalAsync">Open in original windows</Item>
+    <Item OnClick="OpenOneAsync">Open in one window</Item>
+    <Item OnClick="OpenCurrentAsync">Open in this window</Item>
 </ContextMenu>
 
-@code
-{
-    #region Data Members
+@code {
+    private Task OpenOriginalAsync(ItemClickEventArgs args) => RestoreAsync("original");
+    private Task OpenOneAsync(ItemClickEventArgs args) => RestoreAsync("one");
+    private Task OpenCurrentAsync(ItemClickEventArgs args) => RestoreAsync("current");
 
-    private int TabCount { get; set; } = 0;
-
-    #endregion
-
-    #region Properties
-
-    private string TabCountString => Utils.Pluralize(TabCount, "tab");
-
-    #endregion
-
-    #region Event Handlers
-
-    private void OpenAllClicked(MouseEventArgs args)
+    private async Task RestoreAsync(string destination)
     {
-        BrowserService.OpenAllTabs();
+        try
+        {
+            await BrowserService.RestoreAsync(SessionService.SelectedSession, destination);
+        }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException)
+        {
+            await JS.InvokeVoidAsync("alert", exception.Message.Split('\n')[0]);
+        }
     }
-
-    private void OpenOneClicked(MouseEventArgs args)
-    {
-        BrowserService.OpenTabsInOneWindow();
-    }
-
-    private void OpenThisClicked(MouseEventArgs args)
-    {
-        BrowserService.OpenTabsInThisWindow();
-    }
-
-    #endregion
 }

@@ -24,6 +24,10 @@ namespace Application.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
 
+                    b.Property<string>("Color").HasColumnType("TEXT").HasColumnName("color");
+                    b.Property<bool>("IsPinned").HasColumnType("INTEGER").HasColumnName("is_pinned");
+                    b.Property<string>("SourceKey").HasColumnType("TEXT").HasColumnName("source_key");
+
                     b.Property<DateTime?>("Created")
                         .HasColumnType("TEXT")
                         .HasColumnName("created");
@@ -36,12 +40,18 @@ namespace Application.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("session_type");
 
+                    b.Property<string>("BackupMetadata").HasColumnType("TEXT").HasColumnName("backup_metadata");
+
                     b.Property<string>("Title")
                         .HasColumnType("TEXT")
                         .HasColumnName("title");
 
                     b.HasKey("Id");
 
+                    b.Property<string>("BackupId").IsRequired().HasColumnType("TEXT").HasColumnName("backup_id");
+                    b.Property<string>("RestoreKey").HasColumnType("TEXT").HasColumnName("restore_key");
+                    b.HasIndex("RestoreKey").IsUnique();
+                    b.HasIndex("SourceKey").IsUnique();
                     b.ToTable("Sessions");
                 });
 
@@ -52,6 +62,8 @@ namespace Application.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
 
+                    b.Property<string>("BackupMetadata").HasColumnType("TEXT").HasColumnName("backup_metadata");
+
                     b.Property<string>("Title")
                         .HasColumnType("TEXT")
                         .HasColumnName("title");
@@ -59,6 +71,12 @@ namespace Application.Migrations
                     b.Property<string>("Url")
                         .HasColumnType("TEXT")
                         .HasColumnName("url");
+
+                    b.Property<bool>("IsPinned")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_pinned");
+
+                    b.Property<int>("SortPosition").HasColumnType("INTEGER").HasColumnName("sort_position");
 
                     b.Property<int>("WindowId")
                         .HasColumnType("INTEGER")
@@ -82,9 +100,13 @@ namespace Application.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("is_incognito");
 
+                    b.Property<int>("SortPosition").HasColumnType("INTEGER").HasColumnName("sort_position");
+
                     b.Property<int>("SessionId")
                         .HasColumnType("INTEGER")
                         .HasColumnName("session_id");
+
+                    b.Property<string>("BackupMetadata").HasColumnType("TEXT").HasColumnName("backup_metadata");
 
                     b.Property<string>("Title")
                         .IsRequired()

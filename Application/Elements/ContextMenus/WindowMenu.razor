@@ -96,10 +96,7 @@
         LayoutService.FocusWindow(-1);
     }
 
-    private void OnCloseClicked(ItemClickEventArgs args)
-    {
-        SessionService.CloseWindow(-1, -1);
-    }
+    private Task OnCloseClicked(ItemClickEventArgs args) => SessionService.CloseWindow(-1, -1);
 
     private void OnCopyClicked(ItemClickEventArgs args)
     {

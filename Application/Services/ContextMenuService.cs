@@ -11,31 +11,27 @@ public class ContextMenuService : IContextMenuService
 {
     #region Data Members
 
-    private static readonly Dictionary<string, RenderFragment> _ContextMenuFragments = new()
+    private readonly Dictionary<string, RenderFragment> _ContextMenuFragments;
+    private readonly Dictionary<string, object> _ContextMenus = new();
+
+    public ContextMenuService()
     {
-        { ContextMenuId.MAIN,       RenderMenu<MainMenu>(ContextMenuId.MAIN)         },
-        { ContextMenuId.SETTINGS,   RenderMenu<SettingsMenu>(ContextMenuId.SETTINGS) },
-        { ContextMenuId.WINDOW,     RenderMenu<WindowMenu>(ContextMenuId.WINDOW)     },
-        { ContextMenuId.OPEN,       RenderMenu<OpenMenu>(ContextMenuId.OPEN)         },
-        { ContextMenuId.OPTIONS,    RenderMenu<OptionsMenu>(ContextMenuId.OPTIONS)   },
-        { ContextMenuId.SESSION,    RenderMenu<SessionMenu>(ContextMenuId.SESSION)   }
-    };
-    
-    private static readonly Dictionary<string, object?> _ContextMenus = new()
-    {
-        { ContextMenuId.MAIN,       null },
-        { ContextMenuId.SETTINGS,   null },
-        { ContextMenuId.WINDOW,     null },
-        { ContextMenuId.OPEN,       null },
-        { ContextMenuId.OPTIONS,    null },
-        { ContextMenuId.SESSION,    null }
-    };
+        _ContextMenuFragments = new()
+        {
+            { ContextMenuId.MAIN, RenderMenu<MainMenu>(ContextMenuId.MAIN) },
+            { ContextMenuId.SETTINGS, RenderMenu<SettingsMenu>(ContextMenuId.SETTINGS) },
+            { ContextMenuId.WINDOW, RenderMenu<WindowMenu>(ContextMenuId.WINDOW) },
+            { ContextMenuId.OPEN, RenderMenu<OpenMenu>(ContextMenuId.OPEN) },
+            { ContextMenuId.OPTIONS, RenderMenu<OptionsMenu>(ContextMenuId.OPTIONS) },
+            { ContextMenuId.SESSION, RenderMenu<SessionMenu>(ContextMenuId.SESSION) }
+        };
+    }
 
     #endregion
 
     #region Public Methods
 
-    public T? GetMenu<T>(string id) => (T?) _ContextMenus[id];
+    public T? GetMenu<T>(string id) => _ContextMenus.TryGetValue(id, out var menu) ? (T)menu : default;
 
     #endregion
 
@@ -76,7 +72,7 @@ public class ContextMenuService : IContextMenuService
         }
     }
 
-    private static RenderFragment RenderMenu<T>(string id) where T : IComponent
+    private RenderFragment RenderMenu<T>(string id) where T : IComponent
     {
         return _RenderFragment;
 

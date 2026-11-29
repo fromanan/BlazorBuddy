@@ -27,26 +27,34 @@ public interface ISessionService : IUpdateTrigger
     Task Initialize(IContextMenuService contextMenuService, IDatabaseService databaseService);
 
     void UpdateSelection(int id);
+    bool HasActiveSearch { get; }
+    Task MoveFolderAsync(int sessionId, int folderId, int direction);
+    Task MoveLinkAsync(int sessionId, int folderId, int linkId, int direction);
+    void UpdateSearch(string? query);
+    Task MergeHistoryAsync(BrowserHistory history);
+    void SetCurrentWindows(List<Window> windows);
 
     Task AddSession(Session session);
     
     void CloseSession(int sessionId);
 
-    void CloseWindow(int sessionId, int windowId);
+    Task CloseWindow(int sessionId, int windowId);
 
     void SaveAndCloseWindow(int sessionId, int windowId);
 
-    void CloseTab(int sessionId, int windowId, int tabId);
+    Task CloseTab(int sessionId, int windowId, int tabId);
 
-    void RenameWindow(int sessionId, int windowId, string? newName);
+    Task RenameWindow(int sessionId, int windowId, string? newName);
 
-    void RenameSession(int sessionId, string? newName);
+    Task OrganizeSessionAsync(int sessionId, bool pinned, string? color);
+    Task RemoveDuplicateLinksAsync(int sessionId);
+    Task RenameSession(int sessionId, string? newName);
 
-    void DuplicateSession(int sessionId, string? newName);
+    Task DuplicateSession(int sessionId, string? newName);
 
-    void DeleteSession(int sessionId);
+    Task DeleteSession(int sessionId);
 
-    void UnifyWindows(int sessionId);
+    Task UnifyWindows(int sessionId);
 
     void OverwriteSession(int sessionId, int otherSessionId = -1);
 
@@ -56,7 +64,7 @@ public interface ISessionService : IUpdateTrigger
     
     Task SaveCurrentSession(string? name = null);
 
-    Task ImportSession(string fileContents);
+    Task<int> ImportSession(string fileContents, bool? titleUrlPairs = null, bool backupOnly = false);
     
     RenderFragment RenderSessionGroup(SessionType type);
 

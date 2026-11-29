@@ -15,6 +15,12 @@ public class Window : IEntity<Window>
     [DatabaseGenerated(DatabaseGeneratedOption.Identity), Key, Column("id")]
     public int Id { get; set; }
 
+    [Column("sort_position")]
+    public int SortPosition { get; set; }
+
+    [Column("backup_metadata")]
+    public string? BackupMetadata { get; set; }
+
     [Column("title")]
     public string Title { get; set; } = "Window";
     
@@ -24,7 +30,6 @@ public class Window : IEntity<Window>
     [Column("is_incognito")]
     public bool IsIncognito { get; set; }
     
-    [NotMapped]
     public List<Tab> Tabs { get; set; } = new();
     
     [ForeignKey(nameof(Session)), Column("session_id")]

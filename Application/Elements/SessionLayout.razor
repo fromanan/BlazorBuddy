@@ -1,6 +1,7 @@
 ﻿@using Application.Data.Models
 @inject ISessionService SessionService
 @inject IDialogService DialogService
+@inject IBrowserService BrowserService
 
 <div class="session-title-bar flex-parent">
     <div class="page-title flex-child-text">
@@ -12,6 +13,10 @@
     <FlexSpacer/>
     
     <div class="icons">
+        @if (IsCurrent && BrowserService.IsConfigured)
+        {
+            <button type="button" disabled="@_capturing" @onclick="CaptureAsync">Refresh browser tabs</button>
+        }
         <IconButton ClickActionAsync="@OnSaveClicked" Class="save-button" Disabled="@(!IsSaveable)">
             Save
         </IconButton>
@@ -23,6 +28,31 @@
         </IconButtonWithMenu>
     </div>
 </div>
+
+@if (_captureError is not null && IsCurrent)
+{
+    <p role="alert">@_captureError</p>
+}
+
+@if (IsRenameable)
+{
+    <div class="collection-organization">
+        <button type="button" @onclick="TogglePinnedAsync">@(SessionService.SelectedSession.IsPinned ? "Unpin collection" : "Pin collection")</button>
+        <label for="collection-color">Collection color</label>
+        <select id="collection-color" value="@SessionService.SelectedSession.Color" @onchange="ChangeColorAsync">
+            <option value="">None</option>
+            @foreach (var color in CollectionColors)
+            {
+                <option value="@color">@color</option>
+            }
+        </select>
+        @if (CollectionColors.Contains(SessionService.SelectedSession.Color))
+        {
+            <span aria-hidden="true" style="color: @SessionService.SelectedSession.Color">●</span>
+        }
+        <button type="button" @onclick="RemoveDuplicatesAsync">Remove duplicate links</button>
+    </div>
+}
 
 <hr/>
 
@@ -49,7 +79,7 @@
     {
         foreach (Window window in Windows)
         {
-            <WindowTemplate Window="@window" WindowCloseAction="@OnCloseWindow" TabCloseAction="@OnCloseTab"/>
+            <WindowTemplate @key="window" Window="@window" CanEdit="@IsRenameable" WindowCloseAction="@OnCloseWindow" TabCloseAction="@OnCloseTab"/>
         }
     }
 </ul>
@@ -58,6 +88,42 @@
 
 @code
 {
+    private static readonly string[] CollectionColors = { "red", "orange", "green", "blue", "purple" };
+
+    private Task TogglePinnedAsync() =>
+        SessionService.OrganizeSessionAsync(SessionId, !SessionService.SelectedSession.IsPinned, SessionService.SelectedSession.Color);
+
+    private Task ChangeColorAsync(ChangeEventArgs args)
+    {
+        var color = args.Value as string;
+        return SessionService.OrganizeSessionAsync(SessionId, SessionService.SelectedSession.IsPinned,
+            CollectionColors.Contains(color) ? color : null);
+    }
+
+    private Task RemoveDuplicatesAsync() => SessionService.RemoveDuplicateLinksAsync(SessionId);
+
+    private bool _capturing;
+    private string? _captureError;
+
+    private async Task CaptureAsync()
+    {
+        _captureError = null;
+        _capturing = true;
+        try
+        {
+            SessionService.SetCurrentWindows(await BrowserService.CaptureAsync());
+            await SessionService.MergeHistoryAsync(await BrowserService.ReadHistoryAsync());
+        }
+        catch (Exception exception) when (exception is JSException or FormatException or System.Text.Json.JsonException)
+        {
+            _captureError = exception.Message.Split('\n')[0];
+        }
+        finally
+        {
+            _capturing = false;
+        }
+    }
+
     #region Parameters
 
     [Parameter]
@@ -101,9 +167,9 @@
     
     private bool IsRenameable => SessionType is SessionType.Saved or SessionType.Updated;
 
-    private bool IsSaveable => SessionType is not (SessionType.Saved or SessionType.Updated);
+    private bool IsSaveable => TabCount > 0 && SessionType is not (SessionType.Saved or SessionType.Updated);
     
-    private bool IsOpenable => SessionType is not SessionType.Current;
+    private bool IsOpenable => !IsCurrent && BrowserService.IsConfigured && TabCount > 0;
 
     private bool IsCurrent => SessionType is SessionType.Current;
 
@@ -128,15 +194,9 @@
 
     #region Event Handlers
 
-    private void OnCloseWindow(MouseEventArgs args, int windowId)
-    {
-        SessionService.CloseWindow(SessionId, windowId);
-    }
+    private Task OnCloseWindow(int windowId) => SessionService.CloseWindow(SessionId, windowId);
 
-    private void OnCloseTab(MouseEventArgs args, int windowId, int tabId)
-    {
-        SessionService.CloseTab(SessionId, windowId, tabId);
-    }
+    private Task OnCloseTab(int windowId, int tabId) => SessionService.CloseTab(SessionId, windowId, tabId);
 
     private async Task OnRenameSession(MouseEventArgs args)
     {
@@ -159,19 +219,13 @@
         {
             case SaveModal.SaveSessionResult saveSessionResult:
             {
-                await SessionService.SaveCurrentSession(saveSessionResult.Name);
+                await SessionService.SaveSession(SessionId, saveSessionResult.Name);
                 await InvokeAsync(StateHasChanged);
                 return;
             }
             case RenameDialog.NameSessionResult nameSessionResult:
             {
-                SessionService.RenameSession(SessionId, nameSessionResult.Name);
-                await InvokeAsync(StateHasChanged);
-                return;
-            }
-            case ImportDialog.ImportFileResult importFileResult:
-            {
-                await SessionService.ImportSession(importFileResult.FileContents);
+                await SessionService.RenameSession(SessionId, nameSessionResult.Name);
                 await InvokeAsync(StateHasChanged);
                 return;
             }

@@ -1,9 +1,24 @@
 ﻿@using Application.Data.Models
 <li class="tab">
-    <MiniIcon Class="favicon" Url="https://www.google.com/favicon.ico"/>
-    <ClickableIcon IconClass="tab-close" Url="../img/xto.png" ClickAction="@OnTabCloseClicked"/>
+    <MiniIcon Class="favicon" Url="../img/default.png"/>
+    @if (CanEdit)
+    {
+        <ClickableIcon Label="Remove link" IconClass="tab-close" Url="../img/xto.png" ClickAction="@OnTabCloseClicked"/>
+    }
+    @if (CanReorder)
+    {
+        <button type="button" disabled="@(!CanMoveUp)" @onclick="() => MoveAction(-1)">Move link up</button>
+        <button type="button" disabled="@(!CanMoveDown)" @onclick="() => MoveAction(1)">Move link down</button>
+    }
     <div>
-        <a href="@Tab.Url" target="_blank" class="clickonly">@Tab.Title</a>
+        @if (Application.Services.FileService.CanNavigate(Tab.Url))
+        {
+            <a href="@Tab.Url" target="_blank" rel="noopener noreferrer" class="clickonly">@Tab.Title</a>
+        }
+        else
+        {
+            <span>@Tab.Title</span>
+        }
         <br/>
         <span class="link-color">@Tab.Url</span>
     </div>
@@ -17,16 +32,21 @@
     public required Tab Tab { get; init; }
     
     [Parameter]
-    public required Action<MouseEventArgs, int> TabCloseAction { get; set; }
+    public required Func<int, Task> TabCloseAction { get; set; }
+
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    [Parameter] public bool CanReorder { get; set; }
+    [Parameter] public bool CanMoveUp { get; set; }
+    [Parameter] public bool CanMoveDown { get; set; }
+    [Parameter] public required Func<int, Task> MoveAction { get; set; }
 
     #endregion
 
     #region Event Handlers
 
-    private void OnTabCloseClicked(MouseEventArgs args)
-    {
-        TabCloseAction(args, Tab.Id);
-    }
+    private Task OnTabCloseClicked(MouseEventArgs args) => TabCloseAction(Tab.Id);
 
     #endregion
 }

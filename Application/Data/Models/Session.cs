@@ -17,9 +17,27 @@ public class Session : IEntity<Session>
     [DatabaseGenerated(DatabaseGeneratedOption.Identity), Key, Column("id")]
     public int Id { get; set; } = -1;
     
+    [Column("backup_metadata")]
+    public string? BackupMetadata { get; set; }
+
     [Column("title")]
     public string? Title { get; set; }
     
+    [Column("backup_id")]
+    public string BackupId { get; set; } = Guid.NewGuid().ToString("N");
+
+    [Column("restore_key")]
+    public string? RestoreKey { get; set; }
+
+    [Column("source_key")]
+    public string? SourceKey { get; set; }
+
+    [Column("is_pinned")]
+    public bool IsPinned { get; set; }
+
+    [Column("color")]
+    public string? Color { get; set; }
+
     [Column("last_change")]
     public DateTime LastChange { get; set; }
     
@@ -29,7 +47,6 @@ public class Session : IEntity<Session>
     [Column("session_type")]
     public SessionType SessionType { get; set; }
     
-    [NotMapped]
     public List<Window> Windows { get; set; } = new();
 
     #endregion
@@ -52,6 +69,7 @@ public class Session : IEntity<Session>
     {
         Id = -1; //< Do not copy the id, this will cause database conflicts
         Title = other.Title;
+        Color = other.Color;
         LastChange = other.LastChange;
         SessionType = other.SessionType;
         Windows = other.Windows.Copy().ToList();

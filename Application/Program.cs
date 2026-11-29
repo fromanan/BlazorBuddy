@@ -14,19 +14,16 @@ builder.Services.AddBlazorContextMenu();
 builder.Services.AddSingleton<WeatherForecastService>();
 
 // Add services to the container
-builder.Services.AddSingleton<IBrowserService, BrowserService>();
-builder.Services.AddSingleton<IContextMenuService, ContextMenuService>();
+builder.Services.AddScoped<IBrowserService, BrowserService>();
+builder.Services.AddScoped<IContextMenuService, ContextMenuService>();
 builder.Services.AddSingleton<IDatabaseService, DatabaseService>();
-builder.Services.AddSingleton<IDialogService, DialogService>();
-builder.Services.AddSingleton<IFileService, FileService>();
-builder.Services.AddSingleton<ILayoutService, LayoutService>();
-builder.Services.AddSingleton<ISessionService, SessionService>();
+builder.Services.AddScoped<IDialogService, DialogService>();
+builder.Services.AddScoped<IFileService, FileService>();
+builder.Services.AddScoped<ILayoutService, LayoutService>();
+builder.Services.AddScoped<ISessionService, SessionService>();
 
 string databasePath = DatabaseService.InitializeEnvironment(builder.Configuration);
-builder.Services.AddDbContext<RootContext>(contextLifetime: ServiceLifetime.Singleton, optionsAction: _OptionsSetup);
-builder.Services.AddDbContext<SessionContext>(contextLifetime: ServiceLifetime.Singleton, optionsAction: _OptionsSetup);
-builder.Services.AddDbContext<WindowContext>(contextLifetime: ServiceLifetime.Singleton, optionsAction: _OptionsSetup);
-builder.Services.AddDbContext<TabContext>(contextLifetime: ServiceLifetime.Singleton, optionsAction: _OptionsSetup);
+builder.Services.AddDbContextFactory<RootContext>(_OptionsSetup);
 
 WebApplication app = builder.Build();
 
@@ -55,5 +52,4 @@ return;
 void _OptionsSetup(DbContextOptionsBuilder options)
 {
    options.UseSqlite($"Data Source={databasePath};");
-   options.EnableSensitiveDataLogging();
 }

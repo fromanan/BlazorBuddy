@@ -1,4 +1,6 @@
 ﻿@inject ILayoutService LayoutService
+@inject IDialogService DialogService
+@inject IFileService FileService
 
 <div class="nav-main top-row">
     @*<ClickableIcon Class="donate-button">
@@ -15,6 +17,16 @@
         Normal
     </IconButton>
     <Spacer/>
+    <button type="button" @onclick="OpenImportAsync">Import</button>
+    <select aria-label="Export format" @bind="_exportFormat">
+        @foreach (var (format, label) in ExportFormats)
+        {
+            <option value="@format">@label</option>
+        }
+    </select>
+    <button type="button" @onclick="ExportAsync">Export</button>
+    <button type="button" @onclick="FileService.BackupAsync">Back up</button>
+    <button type="button" @onclick="OpenRestoreAsync">Restore backup</button>
     <IconButtonWithMenu ContextMenuId="@ContextMenuId.SETTINGS" IconOnly="true" Class="settings-button">
         Settings
     </IconButtonWithMenu>
@@ -22,6 +34,22 @@
 
 @code
 {
+    private static readonly (string Format, string Label)[] ExportFormats =
+    {
+        ("json", "JSON"), ("csv", "CSV"), ("markdown", "Markdown"), ("html", "HTML"),
+        ("urls", "URLs"), ("titles", "titles and URLs"), ("grouped", "grouped text"),
+        ("grouped-urls", "grouped URLs"), ("spaced-urls", "URL groups"),
+        ("named-urls", "named URL groups"), ("named-pairs", "named title and URL groups")
+    };
+
+    private string _exportFormat = "json";
+
+    private async Task OpenImportAsync() => await DialogService.ShowDialogAsync(DialogId.Import);
+
+    private async Task OpenRestoreAsync() => await DialogService.ShowDialogAsync(DialogId.Restore);
+
+    private Task ExportAsync() => FileService.ExportAsync(_exportFormat);
+
     #region Event Handlers
 
     private void OnCompactLayoutClick(MouseEventArgs args)

@@ -1,138 +1,164 @@
 ﻿using Application.Data;
 using Application.Data.Exceptions;
 using Application.Data.Models;
-using Application.Extensions;
 using Application.Interfaces;
+using Microsoft.EntityFrameworkCore;
 
 namespace Application.Services;
 
-public class DatabaseService : IDatabaseService, IDisposable, IAsyncDisposable
+public class DatabaseService : IDatabaseService
 {
-    #region Data Members
+    private readonly IDbContextFactory<RootContext> _factory;
+    private readonly Lazy<Task> _migration;
 
-    private RootContext _context = null!;
-    
-    private int _insertRowSessions;
-    
-    private int _insertRowWindows;
-    
-    private int _insertRowTabs;
-
-    #endregion
-    
-    #region Public Methods
-    
-    public async Task Initialize(RootContext context)
+    public DatabaseService(IDbContextFactory<RootContext> factory)
     {
-        _context = context;
-        
-        _insertRowSessions = await _context.GetCurrentId(typeof(Session)) + 1;
-        _insertRowWindows  = await _context.GetCurrentId(typeof(Window)) + 1;
-        _insertRowTabs     = await _context.GetCurrentId(typeof(Tab)) + 1;
-
-        // Reserve 0 for CurrentSession
-        if (_insertRowSessions is 0)
-            _insertRowSessions++;
+        _factory = factory;
+        _migration = new Lazy<Task>(MigrateAsync);
     }
 
-    public void AddSession(Session session)
+    public async Task AddSessionsAsync(IReadOnlyList<Session> sessions)
     {
-        session.Id = _insertRowSessions++;
-        
-        _context.Sessions.Add(session);
-        
-        foreach (Window window in session.Windows)
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        AddSessions(context, sessions);
+        await context.SaveChangesAsync();
+    }
+
+    public async Task<List<Session>> RestoreSessionsAsync(IReadOnlyList<Session> sessions)
+    {
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var restored = new List<Session>();
+        foreach (var batch in sessions.DistinctBy(session => session.RestoreKey).Chunk(500))
         {
-            window.SessionId = session.Id;
-            AddWindow(window);
+            var keys = batch.Select(session => session.RestoreKey).ToArray();
+            var existing = (await context.Sessions.Where(session => keys.Contains(session.RestoreKey))
+                .Select(session => session.RestoreKey).ToListAsync()).ToHashSet();
+            restored.AddRange(batch.Where(session => !existing.Contains(session.RestoreKey)));
+        }
+        AddSessions(context, restored);
+        await context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return restored;
+    }
+
+    private static void AddSessions(RootContext context, IReadOnlyList<Session> sessions)
+    {
+        foreach (var session in sessions)
+        {
+            NormalizeOrder(session);
+            session.Id = 0;
+            foreach (var window in session.Windows)
+            {
+                window.Id = 0;
+                foreach (var tab in window.Tabs)
+                    tab.Id = 0;
+            }
+        }
+        context.Sessions.AddRange(sessions);
+    }
+
+    public async Task MergeHistoryAsync(List<Session> snapshots, int? maxSnapshots = null, int? maxAgeDays = null)
+    {
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var keys = snapshots.Select(snapshot => snapshot.SourceKey).ToArray();
+        var existing = await context.Sessions.Where(session => keys.Contains(session.SourceKey))
+            .Select(session => session.SourceKey).ToListAsync();
+        foreach (var snapshot in snapshots.Where(snapshot => !existing.Contains(snapshot.SourceKey)))
+        {
+            NormalizeOrder(snapshot);
+            context.Sessions.Add(snapshot);
+        }
+        await context.SaveChangesAsync();
+        if (maxSnapshots is int count && maxAgeDays is int days)
+        {
+            var automatic = context.Sessions.Where(session =>
+                session.SourceKey != null && session.SessionType == SessionType.Previous);
+            var cutoff = DateTime.UtcNow.AddDays(-days);
+            await automatic.Where(session => session.LastChange < cutoff).ExecuteDeleteAsync();
+            var excess = automatic.OrderByDescending(session => session.LastChange).ThenByDescending(session => session.Id)
+                .Skip(count).Select(session => session.Id);
+            await automatic.Where(session => excess.Contains(session.Id)).ExecuteDeleteAsync();
+        }
+        await transaction.CommitAsync();
+    }
+
+    public async Task<List<Session>> GetSessionsAsync()
+    {
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        return await context.Sessions.AsNoTracking()
+            .Where(session => session.SessionType != SessionType.Current && session.SessionType != SessionType.DeletedHistory)
+            .OrderBy(session => session.Id)
+            .Include(session => session.Windows.OrderBy(window => window.SortPosition).ThenBy(window => window.Id))
+            .ThenInclude(window => window.Tabs.OrderBy(tab => tab.SortPosition).ThenBy(tab => tab.Id))
+            .AsSplitQuery()
+            .ToListAsync();
+    }
+
+    public async Task<Session?> EditSessionAsync(int id, Action<Session> edit)
+    {
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        var session = await context.Sessions.Include(value => value.Windows.OrderBy(window => window.SortPosition).ThenBy(window => window.Id))
+            .ThenInclude(window => window.Tabs.OrderBy(tab => tab.SortPosition).ThenBy(tab => tab.Id))
+            .AsSplitQuery().SingleOrDefaultAsync(value => value.Id == id);
+        if (session is null)
+            return null;
+
+        edit(session);
+        NormalizeOrder(session);
+        session.LastChange = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        return session;
+    }
+
+    public async Task DeleteSessionAsync(int id)
+    {
+        await _migration.Value;
+        await using var context = await _factory.CreateDbContextAsync();
+        var entry = await context.Sessions.Include(session => session.Windows)
+            .SingleOrDefaultAsync(session => session.Id == id);
+        if (entry is null) return;
+
+        if (entry.SourceKey is null)
+            context.Sessions.Remove(entry);
+        else
+        {
+            entry.Windows.Clear();
+            entry.SessionType = SessionType.DeletedHistory;
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    private static void NormalizeOrder(Session session)
+    {
+        for (var windowIndex = 0; windowIndex < session.Windows.Count; windowIndex++)
+        {
+            var window = session.Windows[windowIndex];
+            window.SortPosition = windowIndex;
+            for (var tabIndex = 0; tabIndex < window.Tabs.Count; tabIndex++)
+                window.Tabs[tabIndex].SortPosition = tabIndex;
         }
     }
 
-    public void AddWindow(Window window)
+    private async Task MigrateAsync()
     {
-        window.Id = _insertRowWindows++;
-        
-        _context.Windows.Add(window);
-        
-        foreach (Tab tab in window.Tabs)
-        {
-            tab.WindowId = window.Id;
-            AddTab(tab);
-        }
-    }
-
-    public void AddTab(Tab tab)
-    {
-        tab.Id = _insertRowTabs++;
-        _context.Tabs.Add(tab);
-    }
-
-    public async Task AddSessionAsync(Session session)
-    {
-        session.Id = _insertRowSessions++;
-        await _context.Sessions.AddAsync(session);
-        await session.Windows.EachAsync(AddWindowAsync);
-    }
-
-    public async Task AddWindowAsync(Window window)
-    {
-        window.Id = _insertRowWindows++;
-        await _context.Windows.AddAsync(window);
-        await window.Tabs.EachAsync(AddTabAsync);
-    }
-
-    public async Task AddTabAsync(Tab tab)
-    {
-        tab.Id = _insertRowTabs++;
-        await _context.Tabs.AddAsync(tab);
-    }
-
-    public IEnumerable<Session> GetSessions()
-    {
-        return _context.Sessions.Where(s => s.SessionType == SessionType.Saved);
+        await using var context = await _factory.CreateDbContextAsync();
+        await context.Database.MigrateAsync();
     }
 
     public static string InitializeEnvironment(IConfiguration configuration)
     {
-        if (configuration.GetValue<string>("DatabasePath") is not { } databasePathTemplate)
-            throw new DatabaseException("Failed to load database path");
-
-        string databasePath = string.Format(databasePathTemplate, FileSystem.Path.LocalAppData);
-        if (File.Exists(databasePath))
-            return databasePath;
-        try
-        {
-            FileSystem.CreateDirectory(databasePath);
-        }
-        catch (Exception exception)
-        {
-            throw new DatabaseException("Failed to initialize database environment", exception);
-        }
-
-        return databasePath;
+        var template = configuration.GetValue<string>("DatabasePath")
+            ?? throw new DatabaseException("Failed to load database path");
+        var path = Path.GetFullPath(string.Format(template, FileSystem.Path.LocalAppData));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return path;
     }
-
-    #endregion
-
-    #region IDisposable Implementation
-
-    public void Dispose()
-    {
-        GC.SuppressFinalize(this);
-        _context.SaveChanges();
-        _context.Dispose();
-    }
-
-    #endregion
-
-    #region IAsyncDisposable Implementation
-
-    public async ValueTask DisposeAsync()
-    {
-        GC.SuppressFinalize(this);
-        await _context.SaveChangesAsync();
-        await _context.DisposeAsync();
-    }
-
-    #endregion
 }

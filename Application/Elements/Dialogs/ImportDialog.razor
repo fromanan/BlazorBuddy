@@ -1,94 +1,136 @@
-﻿@inherits Dialog
+﻿@using Microsoft.AspNetCore.Components.Forms
+@inherits Dialog
+@inject ISessionService SessionService
+@inject IJSRuntime JS
 
-<Dialog Id="@DialogId.Import" Title="Import">
+<Dialog Id="@Id" Title="@(IsRestore ? "Restore backup" : "Import collections")">
     <BodyContent>
         <div class="flex-fill">
-            <textarea id="@Id-file-contents" @bind="@FileContents" spellcheck="false" placeholder="@PlaceholderText" wrap="hard" rows="10"></textarea>
+            <label for="@Id-file-contents">@(IsRestore ? "Paste backup JSON" : "Paste JSON or links")</label>
+            <textarea id="@Id-file-contents" @ref="_textarea" disabled="@(_busy || _fileContents is not null)" spellcheck="false" rows="10"></textarea>
+            @if (!IsRestore)
+            {
+            <label for="import-text-format">Format</label>
+            <select id="import-text-format" @bind="_format" disabled="@_busy">
+                <option value="auto">Detect automatically</option>
+                <option value="urls">URLs and URL groups</option>
+                <option value="pairs">Title/URL pairs and groups</option>
+            </select>
+            }
+            <label for="@FileInputId">Or select a file</label>
+            <InputFile id="@FileInputId" OnChange="ReadFileAsync" accept=".json,.txt,.md,.html,.csv" disabled="@_busy" />
+            @if (_fileName is not null)
+            {
+                <span>@_fileName</span>
+                <button type="button" @onclick="ClearFile" disabled="@_busy">Use pasted text</button>
+            }
+            @if (_result is not null)
+            {
+                <p role="status">@_result</p>
+            }
+            @if (_error is not null)
+            {
+                <p role="alert">@_error</p>
+            }
         </div>
     </BodyContent>
     <FooterContent>
-        <button type="button" @onclick="@OnSelectFilePressed" class="highlight">Select File</button>
         <FlexSpacer/>
         <div class="dialog-buttons">
-            <button type="button" @ref="@_confirmButton" @onclick="@OnSavePressed" class="highlight" disabled="@FileContents.IsNullOrEmpty().ToWeb()">Save</button>
-            <button type="button" @onclick="@OnCancelPressed" class="highlight">Cancel</button>
+            <button type="button" @onclick="ImportAsync" disabled="@_busy">@(IsRestore ? "Restore" : "Import")</button>
+            <button type="button" @onclick="CancelDialog" disabled="@_busy">Cancel</button>
         </div>
     </FooterContent>
 </Dialog>
 
-@code
-{
-    #region Data Members
+@code {
+    private const long MaxFileBytes = 25 * 1024 * 1024;
+    private ElementReference _textarea;
+    private string? _fileContents;
+    private string? _fileName;
+    private string? _error;
+    private bool _busy;
+    private string? _result;
+    private bool IsRestore => Id == DialogId.Restore;
+    private string FileInputId => Id + "-source-file";
+    private string _format = "auto";
 
-    private ElementReference _confirmButton;
-
-    #endregion
-
-    #region Properties
-
-    public string? FileContents { get; set; }
-
-    private string PlaceholderText => "paste text or drop a text file";
-
-    #endregion
-    
-    #region Overrides
-
-    protected override object? GetDialogResult()
+    private async Task ReadFileAsync(InputFileChangeEventArgs args)
     {
-        // ReSharper disable once HeapView.BoxingAllocation
-        return new ImportFileResult
+        _error = null;
+        _result = null;
+        _busy = true;
+        ClearFile();
+        try
         {
-            FileContents = FileContents ?? string.Empty
-        };
-    }
-
-    protected override async void OnAfterRender(bool firstRender)
-    {
-        await _confirmButton.FocusAsync();
-    }
-
-    #endregion
-
-    #region Embedded Types
-
-    public struct ImportFileResult
-    {
-        public string FileContents;
-    }
-
-    #endregion
-    
-    #region Event Handlers
-
-    private async void OnSelectFilePressed()
-    {
-        if (await OpenFileDialog() is { } fileContents)
+            using var reader = new StreamReader(args.File.OpenReadStream(MaxFileBytes));
+            _fileContents = await reader.ReadToEndAsync();
+            _fileName = args.File.Name;
+        }
+        catch (IOException)
         {
-            FileContents = fileContents;
-            await CloseModal(true);
+            _error = "The file could not be read. Select a text file up to 25 MiB.";
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
-    private async void OnSavePressed()
+    private void ClearFile()
     {
-        await CloseModal(true);
+        _fileContents = null;
+        _fileName = null;
     }
 
-    private async void OnCancelPressed()
+    private async Task<string> ReadPastedTextAsync()
     {
-        await CancelDialog();
+        await using var source = await JS.InvokeAsync<IJSStreamReference>("blazorBuddyReadText", _textarea);
+        await using var stream = await source.OpenReadStreamAsync(MaxFileBytes);
+        using var reader = new StreamReader(stream);
+        return await reader.ReadToEndAsync();
     }
 
-    #endregion
-
-    #region Private Methods
-
-    private async Task<string?> OpenFileDialog()
+    private async Task ImportAsync()
     {
-        await Task.Delay(100);
-        return string.Empty;
-    }
+        if (_busy)
+            return;
 
-    #endregion
+        _busy = true;
+        _error = null;
+        _result = null;
+        try
+        {
+            bool? titleUrlPairs = _format switch { "pairs" => true, "urls" => false, _ => null };
+            var added = await SessionService.ImportSession(_fileContents ?? await ReadPastedTextAsync(), titleUrlPairs, IsRestore);
+            if (IsRestore && added == 0)
+            {
+                _result = "This backup has already been restored.";
+                return;
+            }
+            await JS.InvokeVoidAsync("blazorBuddyClearText", _textarea);
+            ClearFile();
+            await CloseModal(true);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            _error = "Pasted text must be 25 MiB or smaller.";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            _error = "The file contains invalid JSON.";
+        }
+        catch (FormatException exception)
+        {
+            _error = exception.Message;
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateException)
+        {
+            _error = "The import could not be saved. Your library was unchanged.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 }

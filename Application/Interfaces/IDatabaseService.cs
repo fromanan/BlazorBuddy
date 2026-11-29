@@ -1,27 +1,13 @@
-﻿using Application.Data;
-using Application.Data.Models;
+﻿using Application.Data.Models;
 
 namespace Application.Interfaces;
 
 public interface IDatabaseService
 {
-    #region Methods
-
-    Task Initialize(RootContext context);
-
-    void AddSession(Session session);
-
-    void AddWindow(Window window);
-
-    void AddTab(Tab tab);
-
-    Task AddSessionAsync(Session session);
-
-    Task AddWindowAsync(Window window);
-
-    Task AddTabAsync(Tab tab);
-
-    IEnumerable<Session> GetSessions();
-
-    #endregion
+    Task AddSessionsAsync(IReadOnlyList<Session> sessions);
+    Task<List<Session>> RestoreSessionsAsync(IReadOnlyList<Session> sessions);
+    Task<List<Session>> GetSessionsAsync();
+    Task MergeHistoryAsync(List<Session> snapshots, int? maxSnapshots = null, int? maxAgeDays = null);
+    Task<Session?> EditSessionAsync(int id, Action<Session> edit);
+    Task DeleteSessionAsync(int id);
 }

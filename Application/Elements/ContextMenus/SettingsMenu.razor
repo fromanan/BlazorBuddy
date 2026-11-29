@@ -1,17 +1,4 @@
-﻿@inject IDialogService DialogService
-@inject IFileService FileService
-
-<ContextMenu Id="@ContextMenuId.SETTINGS">
-    <Item OnClick="@OnImportClicked">
-        Import
-    </Item>
-    <Item OnClick="@OnExportClicked">
-        Export
-    </Item>
-    <Item OnClick="@OnBackupClicked">
-        Back Up
-    </Item>
-    <Separator/>
+﻿<ContextMenu Id="@ContextMenuId.SETTINGS">
     <Item OnClick="@OnSettingsClicked">
         Settings
     </Item>
@@ -34,22 +21,6 @@
 @code
 {
     #region Event Handlers
-    
-    private void OnImportClicked(ItemClickEventArgs args)
-    {
-        //FileService.Import();
-        DialogService.ShowDialog(DialogId.Import);
-    }
-    
-    private void OnExportClicked(ItemClickEventArgs args)
-    {
-        FileService.Export();
-    }
-    
-    private void OnBackupClicked(ItemClickEventArgs args)
-    {
-        FileService.Backup();
-    }
     
     private void OnSettingsClicked(ItemClickEventArgs args)
     {

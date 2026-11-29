@@ -1,6 +1,7 @@
 ﻿@inject IDialogService DialogService
 @inject ISessionService SessionService
 @inject ILayoutService LayoutService
+@inject IJSRuntime JS
 
 <ContextMenu Id="@ContextMenuId.OPTIONS">
     <Item OnClick="@OnRenameSession" Enabled="@(!IsPrevious)">
@@ -13,6 +14,7 @@
         Delete
     </Item>
     <Separator/>
+    <Item OnClick="@(_ => LayoutService.ChangeSortOrder(SortOrder.Default))">Manual order</Item>
     <Item OnClick="@OnSortByTitle" Enabled="@(!IsPrevious)">
         Sort by title
     </Item>
@@ -42,14 +44,16 @@
         await DialogService.ShowDialogAsync(DialogId.Rename, OnModalSubmit);
     }
 
-    private void OnDuplicateSession(ItemClickEventArgs args)
+    private async Task OnDuplicateSession(ItemClickEventArgs args)
     {
-        SessionService.DuplicateSession(-1, string.Empty);
+        await SessionService.DuplicateSession(-1, string.Empty);
     }
 
-    private void OnDeleteSession(ItemClickEventArgs args)
+    private async Task OnDeleteSession(ItemClickEventArgs args)
     {
-        SessionService.DeleteSession(-1);
+        var id = SessionService.SelectedSessionId;
+        if (id > 0 && await JS.InvokeAsync<bool>("confirm", "Delete this saved entry?"))
+            await SessionService.DeleteSession(id);
     }
     
     private void OnSortByTitle(ItemClickEventArgs args)
@@ -62,9 +66,9 @@
         LayoutService.ChangeSortOrder(SortOrder.Url);
     }
 
-    private void OnUnifyWindows(ItemClickEventArgs args)
+    private async Task OnUnifyWindows(ItemClickEventArgs args)
     {
-        SessionService.UnifyWindows(-1);
+        await SessionService.UnifyWindows(-1);
     }
 
     private void OnOverwriteSession(ItemClickEventArgs args)
@@ -87,13 +91,7 @@
             }
             case RenameDialog.NameSessionResult nameSessionResult:
             {
-                SessionService.RenameSession(-1, nameSessionResult.Name);
-                await InvokeAsync(StateHasChanged);
-                return;
-            }
-            case ImportDialog.ImportFileResult importFileResult:
-            {
-                await SessionService.ImportSession(importFileResult.FileContents);
+                await SessionService.RenameSession(-1, nameSessionResult.Name);
                 await InvokeAsync(StateHasChanged);
                 return;
             }

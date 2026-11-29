@@ -1,10 +1,20 @@
 ﻿@using Application.Data.Models
+@inject ILayoutService LayoutService
+@inject ISessionService SessionService
 <li class="window @Window.SelectedWindowClass">
     <div>
-        <ClickableIcon IconClass="tab-close" Url="../img/xto.png" ClickAction="@OnWindowCloseClicked"/>
+        @if (CanEdit)
+        {
+            <ClickableIcon Label="Remove folder" IconClass="tab-close" Url="../img/xto.png" ClickAction="@OnWindowCloseClicked"/>
+        }
         <ButtonWithMenu Class="@Window.WindowTitleClass" ContextMenuId="@ContextMenuId.WINDOW" Trigger="@Trigger">
             @Window.Title
         </ButtonWithMenu>
+        @if (CanReorder)
+        {
+            <button type="button" disabled="@IsFirstFolder" @onclick="() => MoveFolderAsync(-1)">Move folder up</button>
+            <button type="button" disabled="@IsLastFolder" @onclick="() => MoveFolderAsync(1)">Move folder down</button>
+        }
         <div class="window-counts">
             <Spacer/>
             <span class="text-secondary">
@@ -13,9 +23,11 @@
         </div>
     </div>
     <ul class="tab-list">
-        @foreach (Tab tab in Window.Tabs)
+        @foreach (Tab tab in SortedTabs)
         {
-            <TabTemplate Tab="@tab" TabCloseAction="@OnTabCloseClicked"/>
+            <TabTemplate @key="tab" Tab="@tab" CanEdit="@CanEdit" TabCloseAction="@OnTabCloseClicked"
+                CanReorder="@CanReorderLinks" CanMoveUp="@(tab != Window.Tabs[0])"
+                CanMoveDown="@(tab != Window.Tabs[^1])" MoveAction="@(direction => MoveLinkAsync(tab.Id, direction))"/>
         }
     </ul>
 </li>
@@ -28,14 +40,31 @@
     public required Window Window { get; init; }
     
     [Parameter]
-    public required Action<MouseEventArgs, int> WindowCloseAction { get; set; }
+    public required Func<int, Task> WindowCloseAction { get; set; }
     
     [Parameter]
-    public required Action<MouseEventArgs, int, int> TabCloseAction { get; set; }
+    public required Func<int, int, Task> TabCloseAction { get; set; }
 
     #endregion
 
     #region Properties
+
+    [Parameter]
+    public bool CanEdit { get; set; }
+
+    private bool CanReorder => CanEdit && !SessionService.HasActiveSearch;
+    private bool CanReorderLinks => CanReorder && LayoutService.ActiveSortOrder is SortOrder.Default or SortOrder.Custom;
+    private bool IsFirstFolder => SessionService.SelectedSession.Windows.FirstOrDefault()?.Id == Window.Id;
+    private bool IsLastFolder => SessionService.SelectedSession.Windows.LastOrDefault()?.Id == Window.Id;
+    private Task MoveFolderAsync(int direction) => SessionService.MoveFolderAsync(SessionService.SelectedSessionId, Window.Id, direction);
+    private Task MoveLinkAsync(int linkId, int direction) => SessionService.MoveLinkAsync(SessionService.SelectedSessionId, Window.Id, linkId, direction);
+
+    private IEnumerable<Tab> SortedTabs => LayoutService.ActiveSortOrder switch
+    {
+        SortOrder.Title => Window.Tabs.OrderBy(tab => tab.Title, StringComparer.OrdinalIgnoreCase),
+        SortOrder.Url => Window.Tabs.OrderBy(tab => tab.Url, StringComparer.OrdinalIgnoreCase),
+        _ => Window.Tabs
+    };
 
     private MouseButtonTrigger Trigger => MouseButtonTrigger.Right | MouseButtonTrigger.DoubleClick;
 
@@ -43,15 +72,9 @@
 
     #region Event Handlers
 
-    private void OnWindowCloseClicked(MouseEventArgs args)
-    {
-        WindowCloseAction(args, Window.Id);
-    }
+    private Task OnWindowCloseClicked(MouseEventArgs args) => WindowCloseAction(Window.Id);
     
-    private void OnTabCloseClicked(MouseEventArgs args, int tabId)
-    {
-        TabCloseAction(args, Window.Id, tabId);
-    }
+    private Task OnTabCloseClicked(int tabId) => TabCloseAction(Window.Id, tabId);
 
     #endregion
 }
