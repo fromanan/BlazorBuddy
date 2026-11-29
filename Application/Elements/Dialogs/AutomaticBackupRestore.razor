@@ -5,23 +5,21 @@
 {
     <details>
         <summary>Automatic backups</summary>
-        <button type="button" disabled="@_busy" @onclick="LoadAsync">Show local backups</button>
+        <MudButton Size="Size.Small" Disabled="@_busy" OnClick="LoadAsync">Show local backups</MudButton>
         @if (_backups is { Length: 0 })
         {
             <p>No automatic backups are available yet.</p>
         }
         else if (_backups is { Length: > 0 })
         {
-            <label>
-                Backup date and size
-                <select @bind="_selectedVersion" disabled="@_busy">
-                    @foreach (var backup in _backups)
-                    {
-                        <option value="@backup.Version">@backup.Created.ToLocalTime().ToString("g") · @backup.Count entries</option>
-                    }
-                </select>
-            </label>
-            <button type="button" disabled="@_busy" @onclick="RestoreAsync">Restore selected automatic backup</button>
+            <MudSelect T="int" Label="Backup date and size" @bind-Value="_selectedVersion" ToStringFunc="BackupLabel"
+                       Dense="true" Margin="Margin.Dense" Disabled="@_busy">
+                @foreach (var backup in _backups)
+                {
+                    <MudSelectItem T="int" Value="@backup.Version">@BackupLabel(backup.Version)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudButton Size="Size.Small" Disabled="@_busy" OnClick="RestoreAsync">Restore selected automatic backup</MudButton>
         }
         @if (_status is not null)
         {
@@ -34,6 +32,10 @@
     private AutomaticLibraryBackup[]? _backups;
     private int _selectedVersion;
     private bool _busy;
+
+    private string BackupLabel(int version) => _backups?.FirstOrDefault(backup => backup.Version == version) is { } backup
+        ? $"{backup.Created.ToLocalTime():g} · {backup.Count} entries"
+        : string.Empty;
     private string? _status;
 
     private async Task LoadAsync()
