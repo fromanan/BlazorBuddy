@@ -1,0 +1,6 @@
+@media (hover: hover) {
+    .tab:not(:hover):not(:focus-within) ::deep .row-actions > :is([title="Close tab"], [title="Remove link"]) {
+        opacity: 0;
+        pointer-events: none;
+    }
+}
