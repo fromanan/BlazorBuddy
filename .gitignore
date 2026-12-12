@@ -8,3 +8,6 @@
 
 # Local chunk-review receipts
 /.ai/staging/chunk-pass-*/
+
+# Local browser capture includes unrelated installed extensions.
+/.ai/outputs/01a22980-f631-7212-8031-97cf96a738e1/captures/window-20261129T231350395Z-6d1693bc76154fcd94cad28e7c6b9c99.png
