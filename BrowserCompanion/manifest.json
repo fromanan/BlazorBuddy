@@ -3,7 +3,7 @@
   "name": "BlazorBuddy Browser Companion",
   "version": "1.0.0",
   "description": "Connect a local BlazorBuddy instance to your browser windows and tabs.",
-  "permissions": ["tabs", "storage", "alarms", "unlimitedStorage"],
+  "permissions": ["tabs", "tabGroups", "bookmarks", "storage", "alarms", "unlimitedStorage"],
   "background": { "service_worker": "worker.js" },
   "action": { "default_popup": "pair.html" },
   "externally_connectable": {

@@ -34,33 +34,93 @@ function webUrl(value) {
     }
 }
 
-async function capture(sender, windowId) {
+const topicStopWords = new Set("about all and are best can com docs for from guide has home how into more new not official search that the their this use using was what when where which will with works www you your youtube".split(" "));
+
+function suggestWindowTitle(tabs) {
+    const topics = new Map();
+    for (const tab of tabs) {
+        const words = tab.title?.normalize("NFKC").match(/[\p{L}\p{N}]+/gu) ?? [];
+        const seen = new Set();
+        for (const word of words) {
+            const key = word.toLowerCase();
+            if (word.length < 3 || !/\p{L}/u.test(word) || topicStopWords.has(key) || seen.has(key)) continue;
+            seen.add(key);
+            const topic = topics.get(key) ?? { word, count: 0 };
+            topic.count++;
+            topics.set(key, topic);
+        }
+    }
+    return [...topics.values()]
+        .filter(topic => topic.count >= Math.max(2, Math.ceil(tabs.length / 3)))
+        .sort((first, second) => second.count - first.count || first.word.localeCompare(second.word))
+        .slice(0, 2).map(topic => topic.word[0].toUpperCase() + topic.word.slice(1)).join(" · ") || "Window";
+}
+
+async function bookmarkedUrls() {
+    const urls = new Set();
+    const stack = await chrome.bookmarks?.getTree().catch(() => []) ?? [];
+    while (stack.length) {
+        const node = stack.pop();
+        if (node.url) urls.add(node.url);
+        for (const child of node.children ?? []) stack.push(child);
+    }
+    return urls;
+}
+
+const defaultBrowserSettings = {
+    ignorePinned: false, ignoreNewTabs: false, ignoreBrowserPages: false,
+    showTabCount: false, confirmClose: true, confirmLargeRestore: true
+};
+
+async function readBrowserSettings() {
+    const { browserSettings } = await chrome.storage.local.get("browserSettings");
+    return { ...defaultBrowserSettings, ...browserSettings };
+}
+
+function ignoredTab(tab, url, settings) {
+    if (settings.ignorePinned && tab.pinned) return true;
+    const newTab = /^(about:blank|(?:chrome|edge):\/\/(?:newtab|new-tab-page)\/?)(?:[?#].*)?$/.test(url);
+    if (settings.ignoreNewTabs && newTab) return true;
+    return settings.ignoreBrowserPages && /^(about|chrome|edge|devtools):/.test(url);
+}
+
+async function capture(sender, windowId, includeUrl) {
     const options = { populate: true, windowTypes: ["normal"] };
     const windows = windowId === undefined
         ? await chrome.windows.getAll(options)
         : [await chrome.windows.get(windowId, { populate: true }).catch(() => null)].filter(window => window?.type === "normal");
     if (!windows.length) return [];
-    const groups = chrome.tabGroups ? await chrome.tabGroups.query(windowId === undefined ? {} : { windowId }) : [];
+    const [groups, bookmarks, settings] = await Promise.all([
+        chrome.tabGroups?.query(windowId === undefined ? {} : { windowId }) ?? [],
+        includeUrl || sender.tab.incognito ? new Set() : bookmarkedUrls(),
+        readBrowserSettings()
+    ]);
     return windows
         .filter(window => window.incognito === sender.tab.incognito)
-        .map((window, index) => ({
-            title: `Window ${index + 1}`,
-            browserId: window.id,
-            backupMetadata: JSON.stringify({
-                left: window.left, top: window.top, width: window.width, height: window.height,
-                state: window.state, focused: window.focused,
-                tabGroups: groups.filter(group => group.windowId === window.id)
-                    .map(({ id, title, color, collapsed }) => ({ id, title, color, collapsed }))
-            }),
-            isIncognito: window.incognito,
-            isCurrentWindow: window.id === sender.tab.windowId,
-            tabs: (window.tabs ?? [])
-                .filter(tab => tab.id !== sender.tab.id && (tab.pendingUrl || tab.url))
-                .map(tab => ({
+        .map(window => {
+            const tabs = (window.tabs ?? []).filter(tab => {
+                const url = tab.pendingUrl || tab.url;
+                return tab.id !== sender.tab.id && url && (!includeUrl || includeUrl(url)) && !ignoredTab(tab, url, settings);
+            });
+            const browserTitle = typeof window.title === "string" ? window.title.trim() : "";
+            return {
+                title: browserTitle || suggestWindowTitle(tabs),
+                browserId: window.id,
+                backupMetadata: JSON.stringify({
+                    left: window.left, top: window.top, width: window.width, height: window.height,
+                    state: window.state, focused: window.focused, browserTitle,
+                    tabGroups: groups.filter(group => group.windowId === window.id)
+                        .map(({ id, title, color, collapsed }) => ({ id, title, color, collapsed }))
+                }),
+                isIncognito: window.incognito,
+                isCurrentWindow: window.id === sender.tab.windowId,
+                tabs: tabs.map(tab => ({
                     browserId: tab.id, title: tab.title || tab.url, url: tab.pendingUrl || tab.url, isPinned: tab.pinned,
+                    isBookmarked: bookmarks.has(tab.pendingUrl || tab.url),
                     backupMetadata: JSON.stringify({ active: tab.active, groupId: tab.groupId })
                 }))
-        }))
+            };
+        })
         .filter(window => window.tabs.length);
 }
 
@@ -122,17 +182,18 @@ async function scheduleHistory() {
 
 function recordHistory() {
     return serialHistory(async () => {
-        const windows = (await capture({ tab: { incognito: false } }))
+        const windows = (await capture({ tab: { incognito: false } }, undefined, url => webUrl(url) && !isLocal(url)))
             .map(({ browserId, ...window }) => ({
                 ...window,
-                tabs: window.tabs.filter(tab => webUrl(tab.url) && !isLocal(tab.url))
-                    .map(({ browserId, ...tab }) => tab)
-            }))
-            .filter(window => window.tabs.length);
+                tabs: window.tabs.map(({ browserId, ...tab }) => tab)
+            }));
         const { history = [], historySettings = defaultRetention } = await chrome.storage.local.get(["history", "historySettings"]);
         const prior = history[0];
         // Ignore title changes to avoid filling the timeline when a page updates its title.
-        const shape = entries => JSON.stringify(entries.map(window => window.tabs.map(tab => [tab.url, tab.isPinned, tab.backupMetadata])));
+        const shape = entries => JSON.stringify(entries.map(window => [
+            JSON.parse(window.backupMetadata ?? "{}")?.tabGroups ?? [],
+            window.tabs.map(tab => [tab.url, tab.isPinned, tab.backupMetadata])
+        ]));
         let newest = history;
         if (windows.length && (!prior || shape(prior.windows) !== shape(windows) ||
             Date.parse(prior.created) < Date.now() - historySettings.maxAgeDays * 86400000)) {
@@ -222,16 +283,30 @@ async function recreateGroups(windowId, target, openedTabs) {
     }
 }
 
+function fileUrl(value) {
+    try { return new URL(value).protocol === "file:"; }
+    catch { return false; }
+}
+
 async function restore(message, sender) {
-    const { destination, windows } = message;
+    const { destination } = message;
+    let { windows } = message;
     if (!["original", "one", "current"].includes(destination) || !Array.isArray(windows) ||
         !windows.every(window => window && typeof window.isIncognito === "boolean" &&
-            Array.isArray(window.tabs) && window.tabs.every(tab => tab && webUrl(tab.url) && typeof tab.isPinned === "boolean"))) {
+            Array.isArray(window.tabs) && window.tabs.every(tab => tab &&
+                (webUrl(tab.url) || fileUrl(tab.url)) && typeof tab.isPinned === "boolean"))) {
         throw new Error("The restore request contains an invalid destination or link.");
     }
+    const requested = windows.reduce((count, window) => count + window.tabs.length, 0);
+    if (!requested || requested > 5000)
+        throw new Error("Restore between 1 and 5,000 links at a time.");
+    if (windows.some(window => window.tabs.some(tab => fileUrl(tab.url))) &&
+        !await chrome.extension.isAllowedFileSchemeAccess()) {
+        windows = windows.map(window => ({ ...window, tabs: window.tabs.filter(tab => !fileUrl(tab.url)) }));
+    }
+    windows = windows.filter(window => window.tabs.length > 0);
     const tabs = windows.flatMap(window => window.tabs);
-    if (!tabs.length || tabs.length > 5000)
-        throw new Error("Restore between 1 and 5,000 web links at a time.");
+    if (!tabs.length) throw new Error("Enable file URL access in extension settings to open these local files.");
 
     const privateWindows = windows.some(window => window.isIncognito);
     if (destination !== "original" && windows.some(window => window.isIncognito !== privateWindows))
@@ -242,11 +317,24 @@ async function restore(message, sender) {
         throw new Error("Enable incognito access for the companion to restore private windows.");
 
     let opened = 0;
+    const batch = requested > 25;
+    async function addTab(tab, windowId) {
+        if (batch && opened > 0 && opened % 8 === 0)
+            await new Promise(resolve => setTimeout(resolve, 50));
+        const created = await chrome.tabs.create({ url: tab.url, windowId, active: false });
+        opened++;
+        return created;
+    }
     try {
         if (destination === "current") {
-            for (const tab of tabs) {
-                await chrome.tabs.create({ url: tab.url, windowId: sender.tab.windowId, active: false, pinned: tab.isPinned });
-                opened++;
+            for (const target of windows) {
+                const openedTabs = [];
+                for (const tab of target.tabs) {
+                    const created = await addTab(tab, sender.tab.windowId);
+                    openedTabs.push(created);
+                    if (tab.isPinned) await chrome.tabs.update(created.id, { pinned: true });
+                }
+                await recreateGroups(sender.tab.windowId, target, openedTabs);
             }
         } else {
             const targets = destination === "one" ? [{ tabs, isIncognito: privateWindows }] : windows;
@@ -254,10 +342,13 @@ async function restore(message, sender) {
             for (const target of targets) {
                 if (!target.tabs.length) continue;
                 const created = await chrome.windows.create({
-                    url: target.tabs.map(tab => tab.url), incognito: target.isIncognito,
+                    url: batch ? target.tabs[0].url : target.tabs.map(tab => tab.url), incognito: target.isIncognito,
                     ...(destination === "original" ? windowBounds(target.metadata) : {})
                 });
-                opened += target.tabs.length;
+                opened += batch ? 1 : target.tabs.length;
+                if (batch) {
+                    for (const tab of target.tabs.slice(1)) await addTab(tab, created.id);
+                }
                 const openedTabs = (await chrome.tabs.query({ windowId: created.id }))
                     .sort((first, second) => first.index - second.index);
                 if (target.tabs.some(tab => tab.isPinned)) {
@@ -275,6 +366,12 @@ async function restore(message, sender) {
                     if (["maximized", "minimized", "fullscreen"].includes(state))
                         await chrome.windows.update(created.id, { state });
                     if (target.metadata?.focused && state !== "minimized") focusedWindowId = created.id;
+                } else {
+                    let offset = 0;
+                    for (const source of windows) {
+                        await recreateGroups(created.id, source, openedTabs.slice(offset, offset + source.tabs.length));
+                        offset += source.tabs.length;
+                    }
                 }
             }
             if (focusedWindowId !== undefined) await chrome.windows.update(focusedWindowId, { focused: true });
@@ -307,6 +404,34 @@ async function dispatchBrowserCommand(message, sender) {
 
 const standalone = !chrome.runtime.onMessageExternal || !chrome.runtime.getManifest().externally_connectable;
 if (standalone) {
+    let badgeTimer;
+    const scheduleBadge = () => {
+        clearTimeout(badgeTimer);
+        badgeTimer = setTimeout(async () => {
+            try {
+                const settings = await readBrowserSettings();
+                const tabs = settings.showTabCount ? await chrome.tabs.query({ windowType: "normal" }) : [];
+                const ownPages = chrome.runtime.getURL("");
+                const count = tabs.filter(tab => {
+                    const url = tab.pendingUrl || tab.url;
+                    return !tab.incognito && url && !url.startsWith(ownPages) && !ignoredTab(tab, url, settings);
+                }).length;
+                await chrome.action.setBadgeText({ text: count ? String(count) : "" });
+            } catch (error) {
+                console.warn("BlazorBuddy could not update its tab count", error);
+            }
+        }, 200);
+    };
+    chrome.runtime.onInstalled.addListener(scheduleBadge);
+    chrome.runtime.onStartup.addListener(scheduleBadge);
+    chrome.tabs.onCreated.addListener(scheduleBadge);
+    chrome.tabs.onRemoved.addListener(scheduleBadge);
+    chrome.tabs.onUpdated.addListener((_id, changes) => {
+        if ("url" in changes || "pinned" in changes) scheduleBadge();
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === "local" && changes.browserSettings) scheduleBadge();
+    });
     chrome.action.onClicked.addListener(async () => {
         const url = chrome.runtime.getURL("index.html");
         const [existing] = await chrome.tabs.query({ url });
@@ -320,18 +445,31 @@ if (standalone) {
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
     if (standalone && sender.id === chrome.runtime.id && sender.frameId === 0 && sender.tab &&
-        sender.url === chrome.runtime.getURL("index.html")) {
+        sender.url?.split(/[?#]/, 1)[0] === chrome.runtime.getURL("index.html")) {
         dispatchBrowserCommand(message, sender).then(value => reply({ value }), error => reply({ error: error.message }));
         return true;
     }
     if (sender.url !== chrome.runtime.getURL("pair.html")) return;
     const operation = message?.kind === "pair"
-        ? Promise.all([standalone ? Promise.resolve(null) : getPairing(), readHistorySettings()]).then(([code, settings]) => ({ code, settings }))
-        : message?.kind === "history-settings" ? setHistorySettings(message.settings).then(settings => ({ settings })) : null;
+        ? Promise.all([standalone ? null : getPairing(), readHistorySettings(), standalone ? readBrowserSettings() : null])
+            .then(([code, settings, browserSettings]) => ({ code, settings, browserSettings }))
+        : message?.kind === "history-settings" ? setHistorySettings(message.settings).then(settings => ({ settings }))
+        : standalone && message?.kind === "browser-settings" ? saveBrowserSettings(message.settings) : null;
     if (!operation) return;
     operation.then(reply, error => reply({ error: error.message }));
     return true;
 });
+
+async function saveBrowserSettings(input) {
+    const settings = {};
+    for (const key of Object.keys(defaultBrowserSettings)) {
+        if (typeof input?.[key] !== "boolean") throw new Error("Invalid browser settings.");
+        settings[key] = input[key];
+    }
+    await chrome.storage.local.set({ browserSettings: settings });
+    await recordHistory();
+    return { browserSettings: settings };
+}
 
 if (!standalone) chrome.runtime.onMessageExternal.addListener((message, sender, reply) => {
     if (!sender.tab || sender.frameId !== 0 || !isLocal(sender.url) || !isLocal(sender.tab.url)) return;

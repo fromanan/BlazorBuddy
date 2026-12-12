@@ -16,7 +16,18 @@
     <p><label>Keep for days <input name="maxAgeDays" type="number" min="1" max="365" required></label></p>
     <p><label>Snapshot interval in minutes <input name="intervalMinutes" type="number" min="1" max="60" required></label></p>
     <button type="submit" disabled>Save history settings</button>
-    <p role="status" id="history-status"></p>
+    <p role="status" id="history-status">Loading history settings…</p>
+  </form>
+  <form id="browser-settings" hidden>
+    <h2 style="font-size: 16px">Tabs and prompts</h2>
+    <p><label><input name="ignorePinned" type="checkbox"> Ignore pinned tabs</label></p>
+    <p><label><input name="ignoreNewTabs" type="checkbox"> Ignore new tabs</label></p>
+    <p><label><input name="ignoreBrowserPages" type="checkbox"> Ignore browser pages</label></p>
+    <p><label><input name="showTabCount" type="checkbox"> Show regular tab count on the toolbar icon</label></p>
+    <p><label><input name="confirmClose" type="checkbox" checked> Confirm before closing tabs</label></p>
+    <p><label><input name="confirmLargeRestore" type="checkbox" checked> Confirm before opening more than 25 links</label></p>
+    <button type="submit" disabled>Save browser settings</button>
+    <p role="status" id="browser-status"></p>
   </form>
   <script src="pair.js"></script>
 </body>
