@@ -6,6 +6,7 @@ public interface IBrowserService
 {
     bool IsConfigured { get; }
     bool SupportsLiveControls => false;
+    Task<bool> ShouldConfirmAsync(string setting) => Task.FromResult(true);
     Task ControlAsync(string action, Window window, IReadOnlyList<Tab> tabs) =>
         throw new NotSupportedException("Live controls require the standalone extension.");
     Task<List<Window>> CaptureAsync();

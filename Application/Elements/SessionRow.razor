@@ -1,20 +1,24 @@
 ﻿@using Application.Data.Models
 @inject ISessionService SessionService
 
-<button @onclick="Select" class="nostyle full nopad">
-    <div class="session-row @SelectedString">
-        <span class="session-row-title" title="@TitleString">@TitleString</span>
-        <div class="flex-parent">
-            <div class="text-secondary flex-child-text" hidden="@(!IsSavedSession)">
-                @VerbString
-            </div>
-            <FlexSpacer Hidden="@(!IsSavedSession)"/>
-            <div class="text-secondary flex-child-text">
-                @TabString
-            </div>
-        </div>
-    </div>
-</button>
+@if (IsSavedSession)
+{
+    <OptionsMenu>
+        <Activator Context="menu">
+            <button @ref="_activator" type="button" @onclick="Select" @oncontextmenu="args => OpenOptionsAsync(menu, args)"
+                    @oncontextmenu:preventDefault @onkeydown="args => OnKeyDownAsync(menu, args)"
+                    aria-haspopup="menu" class="nostyle full nopad" data-collection-id="@Id">
+                @RowContent
+            </button>
+        </Activator>
+    </OptionsMenu>
+}
+else
+{
+    <button type="button" @onclick="Select" class="nostyle full nopad" data-collection-id="@Id">
+        @RowContent
+    </button>
+}
 
 @code
 {
@@ -40,6 +44,37 @@
 
     #endregion
 
+    private RenderFragment RowContent => @<div class="session-row @SelectedString">
+        <span class="session-row-title" title="@TitleString">@TitleString</span>
+        <div class="flex-parent">
+            <div class="text-secondary flex-child-text" hidden="@(!IsSavedSession)">@VerbString</div>
+            <FlexSpacer Hidden="@(!IsSavedSession)"/>
+            <div class="text-secondary flex-child-text">@TabString</div>
+        </div>
+    </div>;
+
+    private void Select() => SessionService.UpdateSelection(Id);
+
+    private ElementReference _activator;
+
+    private async Task OpenOptionsAsync(MenuContext menu, MouseEventArgs? args = null)
+    {
+        if (args is not null)
+            await _activator.FocusAsync(preventScroll: true);
+
+        Select();
+        await menu.OpenAsync(args);
+    }
+
+    private Task OnKeyDownAsync(MenuContext menu, KeyboardEventArgs args) =>
+        args.Key switch
+        {
+            "Escape" => menu.CloseAsync(),
+            "ContextMenu" => OpenOptionsAsync(menu),
+            "F10" when args.ShiftKey => OpenOptionsAsync(menu),
+            _ => Task.CompletedTask
+        };
+
     #region Properties
 
     private string TabString => Utils.Pluralize(TabCount, "Tab");
@@ -54,32 +89,4 @@
 
     #endregion
 
-    #region Overrides
-
-    protected override void OnParametersSet()
-    {
-        if (Selected)
-            SessionService.SelectionChanged += OnSelectionChanged;
-    }
-
-    #endregion
-
-    #region Event Handlers
-
-    private void Select()
-    {
-        Selected = true;
-        SessionService.UpdateSelection(Id);
-        SessionService.SelectionChanged += OnSelectionChanged;
-    }
-
-    private void OnSelectionChanged(int id)
-    {
-        if (!Selected || id == Id)
-            return;
-        Selected = false;
-        SessionService.SelectionChanged -= OnSelectionChanged;
-    }
-
-    #endregion
 }

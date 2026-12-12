@@ -18,6 +18,9 @@ public class Tab : IEntity<Tab>
     [NotMapped]
     public int? BrowserId { get; set; }
 
+    [NotMapped]
+    public bool IsBookmarked { get; set; }
+
     [Column("backup_metadata")]
     public string? BackupMetadata { get; set; }
 

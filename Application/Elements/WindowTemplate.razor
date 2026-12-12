@@ -1,14 +1,30 @@
-@using Application.Data.Models
+﻿@using Application.Data.Models
 @inject ILayoutService LayoutService
+@inject Application.Interfaces.IDialogService DialogService
 @inject ISessionService SessionService
 @inject IBrowserService BrowserService
 @inject IJSRuntime JS
 <li class="window @Window.SelectedWindowClass">
     <div class="window-heading" @onkeydown="OnFolderReorderKey">
+        @if (Selection is { } selection && Window.Tabs.Count > 0)
+        {
+            <MudIconButton role="checkbox" Size="Size.Small"
+                    Icon="@(selection.FolderSelected(Window) ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"
+                    aria-label="@($"Select {Window.Title}")" aria-checked="@(selection.FolderSelected(Window) ? "true" : "false")"
+                    Disabled="@selection.SelectionBusy" OnClick="() => selection.SelectFolder(Window)" />
+        }
         <MudIcon Icon="@Icons.Material.Outlined.WebAsset" Size="Size.Small" />
-        <ButtonWithMenu Class="@Window.WindowTitleClass" ContextMenuId="@ContextMenuId.WINDOW" Trigger="@Trigger">
-            @Window.Title
-        </ButtonWithMenu>
+        @if (CanControl || CanEdit)
+        {
+            <WindowMenu Title="@Window.Title" TitleClass="@Window.WindowTitleClass"
+                        CanControl="@CanControl" CanEdit="@CanEdit" Busy="@_controlling"
+                        Save="OpenSaveWindowAsync" SaveAndClose="SaveAndCloseAsync"
+                        Focus="FocusWindowAsync" Close="ConfirmCloseWindowAsync" Remove="() => WindowCloseAction(Window.Id)" />
+        }
+        else
+        {
+            <span class="@Window.WindowTitleClass">@Window.Title</span>
+        }
         <span class="window-counts text-secondary">@Utils.Pluralize(Window.TabCount, "tab")</span>
         <div class="row-actions">
             @if (CanControl)
@@ -30,7 +46,11 @@
             }
         </div>
     </div>
-    @if (_liveError is not null)
+    @if (_controlling)
+    {
+        <p role="status">Updating browser tabs…</p>
+    }
+    else if (_liveError is not null)
     {
         <p class="window-error" role="alert">@_liveError</p>
     }
@@ -38,7 +58,7 @@
         @foreach (Tab tab in SortedTabs)
         {
             <TabTemplate @key="@(CanEdit ? (object)tab.Id : tab)" Tab="@tab" CanEdit="@CanEdit" TabCloseAction="@OnTabCloseClicked"
-                         CanControl="@CanControl" IsControlling="@_controlling"
+                         CanControl="@CanControl" IsControlling="@_controlling" SelectionFolder="@Window"
                          FocusLiveTab="() => FocusAsync(tab)" CloseLiveTab="() => ConfirmCloseAsync(tab)"
                          CanReorder="@CanReorderLinks" CanMoveUp="@(tab != Window.Tabs[0])"
                          CanMoveDown="@(tab != Window.Tabs[^1])" MoveAction="@(direction => MoveLinkAsync(tab.Id, direction))"/>
@@ -48,10 +68,14 @@
 
 @code
 {
+    [CascadingParameter] public BulkSessionActions? Selection { get; set; }
     #region Parameters
 
     [Parameter]
     public required Window Window { get; init; }
+
+    [Parameter, EditorRequired]
+    public Session Session { get; set; } = null!;
     
     [Parameter]
     public required Func<int, Task> WindowCloseAction { get; set; }
@@ -69,22 +93,41 @@
     private bool _controlling;
     private string? _liveError;
     private bool CanControl => BrowserService.SupportsLiveControls && Window.BrowserId.HasValue &&
-        !SessionService.HasActiveSearch && SessionService.SelectedSession.SessionType == SessionType.Current;
+        !SessionService.HasActiveSearch && Session.SessionType == SessionType.Current;
 
     private async Task ConfirmCloseAsync(Tab tab)
     {
-        if (await JS.InvokeAsync<bool>("confirm", $"Close {tab.Title ?? "this tab"}?"))
+        if (!await BrowserService.ShouldConfirmAsync("confirmClose") ||
+            await JS.InvokeAsync<bool>("confirm", $"Close {tab.Title ?? "this tab"}?"))
             await ControlAsync("close", new[] { tab });
+    }
+
+    private async Task OpenSaveWindowAsync() =>
+        await DialogService.ShowDialogAsync(DialogId.Save, async (success, result) =>
+        {
+            if (success && result is SaveModal.SaveSessionResult save)
+                await SaveWindowAsync(save.Name);
+        });
+
+    private Task SaveWindowAsync(string? name = null) => SessionService.SaveSession(new Session { Windows = new() { Window.Copy() } }, name ?? Window.Title);
+
+    private Task FocusWindowAsync() => ControlAsync("focus", Window.Tabs.Take(1).ToArray());
+
+    private async Task ConfirmCloseWindowAsync()
+    {
+        if (!await BrowserService.ShouldConfirmAsync("confirmClose") ||
+            await JS.InvokeAsync<bool>("confirm", $"Close the captured tabs in {Window.Title}?"))
+            await ControlAsync("close", Window.Tabs);
     }
 
     private async Task SaveAndCloseAsync()
     {
-        if (!await JS.InvokeAsync<bool>("confirm", $"Save {Window.Title} as a collection and close its captured tabs?"))
+        if (await BrowserService.ShouldConfirmAsync("confirmClose") &&
+            !await JS.InvokeAsync<bool>("confirm", $"Save {Window.Title} as a collection and close its captured tabs?"))
             return;
         await RunControlAsync(async () =>
         {
-            var session = new Session { Windows = new() { Window.Copy() } };
-            await SessionService.SaveSession(session, Window.Title);
+            await SaveWindowAsync();
             await BrowserService.ControlAsync("close", Window, Window.Tabs);
         });
     }
@@ -101,7 +144,6 @@
         try
         {
             await action();
-            SessionService.SetCurrentWindows(await BrowserService.CaptureAsync());
         }
         catch (Exception exception) when (exception is JSException or Application.Data.Exceptions.DatabaseException)
         {
@@ -112,10 +154,10 @@
 
     private bool CanReorder => CanEdit && !SessionService.HasActiveSearch;
     private bool CanReorderLinks => CanReorder && LayoutService.ActiveSortOrder is SortOrder.Default or SortOrder.Custom;
-    private bool IsFirstFolder => SessionService.SelectedSession.Windows.FirstOrDefault()?.Id == Window.Id;
-    private bool IsLastFolder => SessionService.SelectedSession.Windows.LastOrDefault()?.Id == Window.Id;
-    private Task MoveFolderAsync(int direction) => SessionService.MoveFolderAsync(SessionService.SelectedSessionId, Window.Id, direction);
-    private Task MoveLinkAsync(int linkId, int direction) => SessionService.MoveLinkAsync(SessionService.SelectedSessionId, Window.Id, linkId, direction);
+    private bool IsFirstFolder => Session.Windows.FirstOrDefault()?.Id == Window.Id;
+    private bool IsLastFolder => Session.Windows.LastOrDefault()?.Id == Window.Id;
+    private Task MoveFolderAsync(int direction) => SessionService.MoveFolderAsync(Session.Id, Window.Id, direction);
+    private Task MoveLinkAsync(int linkId, int direction) => SessionService.MoveLinkAsync(Session.Id, Window.Id, linkId, direction);
 
     private Task OnFolderReorderKey(KeyboardEventArgs args) => (CanReorder && args.AltKey, args.Key) switch
     {
@@ -130,8 +172,6 @@
         SortOrder.Url => Window.Tabs.OrderBy(tab => tab.Url, StringComparer.OrdinalIgnoreCase),
         _ => Window.Tabs
     };
-
-    private MouseButtonTrigger Trigger => MouseButtonTrigger.Right | MouseButtonTrigger.DoubleClick;
 
     #endregion
 

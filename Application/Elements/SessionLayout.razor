@@ -7,7 +7,7 @@
 <div class="session-title-bar flex-parent">
     <div class="page-title">
         <a class="@TitleClassString" @onclick="@OnRenameSession">
-            <h1 id="selected-workspace" tabindex="-1">@TitleString</h1>
+            <h1 tabindex="-1">@TitleString</h1>
         </a>
         <div class="session-metadata">
             @Utils.Pluralize(TabCount, "tab")
@@ -21,7 +21,17 @@
     <div class="icons">
         @if (IsCurrent && BrowserService.IsConfigured)
         {
-            <MudIconButton Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" aria-label="Refresh browser tabs" title="Refresh browser tabs" Disabled="@_capturing" OnClick="CaptureAsync" />
+            <MudIconButton Size="Size.Small" aria-label="Refresh browser tabs" aria-busy="@_capturing.ToString().ToLowerInvariant()"
+                           title="Refresh browser tabs" Disabled="@_capturing" OnClick="CaptureAsync">
+                @if (_capturing)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" aria-label="Refreshing browser tabs" />
+                }
+                else
+                {
+                    <MudIcon Icon="@Icons.Material.Filled.Refresh" Size="Size.Small" />
+                }
+            </MudIconButton>
         }
         @if (IsSaveable)
         {
@@ -34,13 +44,11 @@
                 <MudSelectItem T="string" Value="@RestoreOne">One new window</MudSelectItem>
                 <MudSelectItem T="string" Value="@RestoreCurrent">This window</MudSelectItem>
             </MudSelect>
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_restoring" OnClick="RestoreTabsAsync">Open</MudButton>
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Disabled="@_restoring" OnClick="RestoreTabsAsync">@(_restoring ? "Opening tabs…" : "Open")</MudButton>
         }
         @if (!IsCurrent)
         {
-            <IconButtonWithMenu ContextMenuId="@ContextMenuId.OPTIONS" IconOnly="true" Class="options-button">
-                Options
-            </IconButtonWithMenu>
+            <OptionsMenu />
         }
         <MudIconButton Icon="@Icons.Material.Filled.DeleteOutline" Size="Size.Small" aria-label="Deleted collections"
                        aria-expanded="@_showTrash.ToString().ToLowerInvariant()" title="Deleted collections" OnClick="ToggleTrashAsync" />
@@ -60,48 +68,62 @@
 @if (IsRenameable)
 {
     <div class="collection-organization">
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="TogglePinnedAsync">@(SessionService.SelectedSession.IsPinned ? "Unpin collection" : "Pin collection")</MudButton>
-        <MudSelect T="string" Label="Collection color" Value="@SessionService.SelectedSession.Color" ValueChanged="ChangeColorAsync" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="TogglePinnedAsync">@(Session.IsPinned ? "Unpin collection" : "Pin collection")</MudButton>
+        <MudSelect T="string" Label="Collection color" Value="@Session.Color" ValueChanged="ChangeColorAsync" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
             <MudSelectItem T="string" Value="@string.Empty">None</MudSelectItem>
             @foreach (var color in CollectionColors)
             {
                 <MudSelectItem T="string" Value="@color">@color</MudSelectItem>
             }
         </MudSelect>
-        @if (CollectionColors.Contains(SessionService.SelectedSession.Color))
+        @if (CollectionColors.Contains(Session.Color))
         {
-            <span aria-hidden="true" style="color: @SessionService.SelectedSession.Color">●</span>
+            <span aria-hidden="true" style="color: @Session.Color">●</span>
         }
-        <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="RemoveDuplicatesAsync">Remove duplicate links</MudButton>
     </div>
 }
 
 @if (_showTrash)
 {
     <section class="deleted-collections" aria-label="Deleted collections">
-        @if (_deleted.Count == 0)
+        @if (_loadingTrash)
+        {
+            <LoadingSkeleton Label="Loading deleted collections…" />
+        }
+        else if (_trashError is not null)
+        {
+            <p role="alert">@_trashError</p>
+            <MudButton Size="Size.Small" OnClick="LoadTrashAsync">Retry</MudButton>
+        }
+        else if (_deleted.Count == 0)
         {
             <p>No deleted collections.</p>
         }
-        @foreach (var entry in _deleted)
+        else
         {
-            <div @key="entry.Id">
-                <span>@(entry.Title ?? Session.DEFAULT_NAME)</span>
-                <MudButton Size="Size.Small" OnClick="() => RecoverAsync(entry.Id)">Recover</MudButton>
-            </div>
+            foreach (var entry in _deleted)
+            {
+                <div @key="entry.Id">
+                    <span>@(entry.Title ?? Session.DEFAULT_NAME)</span>
+                    <MudButton Size="Size.Small" Disabled="@_recoveringId.HasValue" OnClick="() => RecoverAsync(entry.Id)">
+                        @(_recoveringId == entry.Id ? "Recovering…" : "Recover")
+                    </MudButton>
+                </div>
+            }
         }
     </section>
 }
 
-<ul class="window-list">
-    @if (Windows is { Count: > 0 })
-    {
-        foreach (Window window in Windows)
+<BulkSessionActions @key="SessionId" SessionId="@SessionId" Windows="@Windows"
+                    IsCurrent="@IsCurrent" CanEdit="@IsRenameable" RestoreDestination="@_restoreDestination">
+    <ul class="window-list">
+        @foreach (Window window in Windows)
         {
-            <WindowTemplate @key="@(IsRenameable ? (object)window.Id : window)" Window="@window" CanEdit="@IsRenameable" WindowCloseAction="@OnCloseWindow" TabCloseAction="@OnCloseTab"/>
+            <WindowTemplate @key="@(IsRenameable ? (object)window.Id : window)" Window="@window" Session="@Session"
+                            CanEdit="@IsRenameable" WindowCloseAction="@OnCloseWindow" TabCloseAction="@OnCloseTab"/>
         }
-    }
-</ul>
+    </ul>
+</BulkSessionActions>
 
 @ChildContent
 
@@ -109,22 +131,48 @@
 {
     private bool _showTrash;
     private List<Session> _deleted = new();
+    private bool _loadingTrash;
+    private int? _recoveringId;
+    private string? _trashError;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+        if (_showTrash) await LoadTrashAsync();
     }
 
     private async Task ToggleTrashAsync()
     {
         _showTrash = !_showTrash;
-        if (_showTrash) _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+        if (_showTrash) await LoadTrashAsync();
+    }
+
+    private async Task LoadTrashAsync()
+    {
+        if (_loadingTrash || _recoveringId.HasValue) return;
+        _loadingTrash = true;
+        _trashError = null;
+        try { _deleted = await DatabaseService.GetDeletedCollectionsAsync(); }
+        catch (Exception exception) when (exception is JSException or Application.Data.Exceptions.DatabaseException)
+        {
+            _trashError = "Deleted collections could not be loaded.";
+        }
+        finally { _loadingTrash = false; }
     }
 
     private async Task RecoverAsync(int id)
     {
-        await SessionService.RecoverCollectionAsync(id);
-        _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+        if (_recoveringId.HasValue || _loadingTrash) return;
+        _recoveringId = id;
+        try
+        {
+            await SessionService.RecoverCollectionAsync(id);
+            _deleted = await DatabaseService.GetDeletedCollectionsAsync();
+        }
+        catch (Exception exception) when (exception is JSException or Application.Data.Exceptions.DatabaseException)
+        {
+            _trashError = "The deleted collections list could not be updated.";
+        }
+        finally { _recoveringId = null; }
     }
 
     private const string RestoreOriginal = "original";
@@ -133,15 +181,13 @@
     private static readonly string[] CollectionColors = { "red", "orange", "green", "blue", "purple" };
 
     private Task TogglePinnedAsync() =>
-        SessionService.OrganizeSessionAsync(SessionId, !SessionService.SelectedSession.IsPinned, SessionService.SelectedSession.Color);
+        SessionService.OrganizeSessionAsync(SessionId, !Session.IsPinned, Session.Color);
 
     private Task ChangeColorAsync(string? color)
     {
-        return SessionService.OrganizeSessionAsync(SessionId, SessionService.SelectedSession.IsPinned,
+        return SessionService.OrganizeSessionAsync(SessionId, Session.IsPinned,
             CollectionColors.Contains(color) ? color : null);
     }
-
-    private Task RemoveDuplicatesAsync() => SessionService.RemoveDuplicateLinksAsync(SessionId);
 
     private static string RestoreDestinationLabel(string? destination) => destination switch
     {
@@ -161,7 +207,7 @@
         _restoreError = null;
         try
         {
-            await BrowserService.RestoreAsync(SessionService.SelectedSession, _restoreDestination);
+            await BrowserService.RestoreAsync(Session, _restoreDestination);
         }
         catch (Exception exception) when (exception is JSException or InvalidOperationException)
         {
@@ -196,6 +242,9 @@
     }
 
     #region Parameters
+
+    [Parameter, EditorRequired]
+    public Session Session { get; set; } = null!;
 
     [Parameter]
     public string? Title { get; set; }
@@ -243,22 +292,7 @@
 
     private bool IsCurrent => SessionType is SessionType.Current;
 
-    private int SessionId => SessionService.SelectedSessionId;
-
-    #endregion
-
-    #region Overrides
-
-    protected override void OnInitialized()
-    {
-        if (SessionType is SessionType.Current && Windows is { Count: > 0 })
-        {
-            Windows[0].IsCurrentWindow = true;
-            Windows[0].Title = "Current Window";
-        }
-
-        SessionService.SessionsUpdated += () => InvokeAsync(StateHasChanged);
-    }
+    private int SessionId => Session.Id;
 
     #endregion
 

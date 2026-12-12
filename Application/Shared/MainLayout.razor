@@ -1,4 +1,3 @@
-@inject IContextMenuService ContextMenuService
 @inject Application.Interfaces.IDialogService DialogService
 
 @inject ISessionService SessionService
@@ -18,17 +17,10 @@
     }
 </div>
 
-<div id="context-menus">
-    @foreach (RenderFragment renderFragment in ContextMenuService.RenderContextMenus())
-    {
-        @renderFragment
-    }
-</div>
-
 <div class="page">
     <header class="workspace-toolbar">
         <a class="workspace-brand" href="@(OperatingSystem.IsBrowser() ? "index.html" : "")" aria-label="BlazorBuddy home">
-            <img src="favicon.png" alt="" width="28" height="28" />
+            <img src="img/logo/blazorbuddy-bookmark.svg" alt="" width="28" height="28" />
         </a>
         <div class="workspace-search">
             @if (_loading)
@@ -82,7 +74,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        await SessionService.Initialize(ContextMenuService, DatabaseService);
+        await SessionService.Initialize(DatabaseService);
         _loading = false;
     }
 

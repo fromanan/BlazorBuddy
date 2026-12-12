@@ -2,7 +2,6 @@
 using Application.Data;
 using Application.Data.Models;
 using Application.Elements;
-using Application.Elements.ContextMenus;
 using Application.Extensions;
 using Application.Interfaces;
 using Microsoft.AspNetCore.Components;
@@ -18,7 +17,6 @@ public class SessionService : ISessionService
 
     private readonly Dictionary<int, Session> _sessionTable = new();
 
-    private WindowMenu? _windowMenu;
 
     #endregion
     
@@ -62,12 +60,11 @@ public class SessionService : ISessionService
     
     #region Public Methods
 
-    public Task Initialize(IContextMenuService contextMenuService, IDatabaseService databaseService)
-        => _initialization ??= LoadAsync(contextMenuService, databaseService);
+    public Task Initialize(IDatabaseService databaseService)
+        => _initialization ??= LoadAsync(databaseService);
 
-    private async Task LoadAsync(IContextMenuService contextMenuService, IDatabaseService databaseService)
+    private async Task LoadAsync(IDatabaseService databaseService)
     {
-        _windowMenu = contextMenuService.GetMenu<WindowMenu>(ContextMenuId.WINDOW);
         _databaseService = databaseService;
         _sessionTable.Add(0, _currentSession);
         foreach (var session in await databaseService.GetSessionsAsync())
@@ -182,8 +179,6 @@ public class SessionService : ISessionService
         if (id == SelectedSessionId)
             return;
         SelectedSessionId = id;
-        if (_windowMenu is { } windowMenu)
-            windowMenu.IsCurrent = SelectedSession.SessionType is SessionType.Current;
         SelectionChanged(id);
     }
 
@@ -232,15 +227,71 @@ public class SessionService : ISessionService
         session.Color = color;
     });
 
-    public Task RemoveDuplicateLinksAsync(int sessionId) => EditSessionAsync(sessionId, session =>
-    {
-        var seen = new HashSet<(bool Incognito, string Url)>();
-        foreach (var window in session.Windows)
-            window.Tabs.RemoveAll(tab => tab.Url is { } url && !seen.Add((window.IsIncognito, url)));
-    });
+    public Task RemoveSelectedLinksAsync(int sessionId, IReadOnlySet<int> linkIds) =>
+        EditSessionAsync(sessionId, session =>
+        {
+            foreach (var folder in session.Windows)
+                folder.Tabs.RemoveAll(link => linkIds.Contains(link.Id));
+        });
+
+    public Task UnifySelectedLinksAsync(int sessionId, IReadOnlySet<int> linkIds) =>
+        EditSessionAsync(sessionId, session =>
+        {
+            var folders = session.Windows.Where(folder => folder.Tabs.Any(link => linkIds.Contains(link.Id))).ToList();
+            if (folders.Count < 2) return;
+            var destination = folders[0];
+            if (folders.Any(folder => folder.IsIncognito != destination.IsIncognito))
+                throw new InvalidOperationException("Select links from folders with the same privacy mode.");
+
+            foreach (var folder in folders.Skip(1))
+            {
+                destination.Tabs.AddRange(folder.Tabs.Where(link => linkIds.Contains(link.Id)));
+                folder.Tabs.RemoveAll(link => linkIds.Contains(link.Id));
+            }
+        });
 
     public Task RenameSession(int sessionId, string? newName) => EditSessionAsync(sessionId, session =>
         session.Title = string.IsNullOrWhiteSpace(newName) ? Session.DEFAULT_NAME : newName.Trim());
+
+    public async Task<int> MoveSelectedLinksAsync(int sourceId, int destinationId, IReadOnlySet<int> linkIds)
+    {
+        if (linkIds.Count == 0) return 0;
+        var moved = 0;
+        var updated = await _databaseService.EditCollectionsAsync(sourceId, destinationId, (source, destination) =>
+        {
+            moved = 0;
+            foreach (var folder in source.Windows)
+            {
+                var selected = folder.Tabs.Where(link => linkIds.Contains(link.Id)).ToList();
+                if (selected.Count == 0) continue;
+                destination.Windows.Add(new Window
+                {
+                    Title = folder.Title,
+                    IsIncognito = folder.IsIncognito,
+                    BackupMetadata = folder.BackupMetadata,
+                    Tabs = selected
+                });
+                folder.Tabs.RemoveAll(link => linkIds.Contains(link.Id));
+                moved += selected.Count;
+            }
+        });
+        if (updated is not { } collections)
+            throw new InvalidOperationException("The source or destination collection is no longer available.");
+        ReplaceCollection(collections.Source);
+        ReplaceCollection(collections.Destination);
+        SessionsUpdated();
+        return moved;
+    }
+
+    public async Task<int> PasteLinksAsync(int sessionId, string contents)
+    {
+        var folders = FileService.Parse(contents).SelectMany(entry => entry.Windows)
+            .Where(folder => folder.Tabs.Count > 0).ToList();
+        var count = folders.Sum(folder => folder.Tabs.Count);
+        if (count > 0)
+            await EditSessionAsync(sessionId, session => session.Windows.AddRange(folders));
+        return count;
+    }
 
     public Task DuplicateSession(int sessionId, string? newName)
     {
@@ -297,12 +348,17 @@ public class SessionService : ISessionService
         var updated = await _databaseService.EditSessionAsync(id, edit);
         if (updated is null)
             return;
-        var index = _savedSessions.FindIndex(session => session.Id == id);
+        ReplaceCollection(updated);
+        SessionsUpdated();
+    }
+
+    private void ReplaceCollection(Session updated)
+    {
+        var index = _savedSessions.FindIndex(session => session.Id == updated.Id);
         if (index < 0)
             return;
         _savedSessions[index] = updated;
-        _sessionTable[id] = updated;
-        SessionsUpdated();
+        _sessionTable[updated.Id] = updated;
     }
 
     public void OverwriteSession(int sessionId, int otherSessionId = -1)
@@ -443,6 +499,7 @@ public class SessionService : ISessionService
             foreach (Session session in GetSessionsByType(type).Where(Matches))
             {
                 builder.OpenComponent<SessionRow>(sequence: 4);
+                builder.SetKey(session.Id);
                 builder.AddAttribute(sequence:  5, nameof(SessionRow.Id),          value: session.Id);
                 builder.AddAttribute(sequence:  6, nameof(SessionRow.Title),       value: session.IsPinned ? $"★ {session.Title ?? Session.DEFAULT_NAME}" : session.Title);
                 builder.AddAttribute(sequence:  7, nameof(SessionRow.LastChange),  value: session.LastChange);
@@ -469,9 +526,9 @@ public class SessionService : ISessionService
             .Where(window => Matches(window.Title) || window.Tabs.Count > 0)
             .ToList();
 
-    public RenderFragment RenderSelectedSession()
+    public RenderFragment? RenderSession(int id)
     {
-        var session = SelectedSession;
+        if (!_sessionTable.TryGetValue(id, out var session)) return null;
         var windows = VisibleWindows(session);
         return _RenderFragment;
 
@@ -484,6 +541,7 @@ public class SessionService : ISessionService
             builder.AddAttribute(sequence: 4, nameof(SessionLayout.LastChange),  value: session.LastChange);
             builder.AddAttribute(sequence: 5, nameof(SessionLayout.Windows),     value: windows);
             builder.AddAttribute(sequence: 6, nameof(SessionLayout.SessionType), value: session.SessionType);
+            builder.AddAttribute(sequence: 7, nameof(SessionLayout.Session), value: session);
             builder.CloseComponent();
         }
     }

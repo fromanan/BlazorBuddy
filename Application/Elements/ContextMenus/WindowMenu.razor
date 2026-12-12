@@ -1,147 +1,56 @@
-﻿@inject ISessionService SessionService
-@inject Application.Interfaces.IDialogService DialogService
-@inject ILayoutService LayoutService
-
-<ContextMenu Id="@ContextMenuId.WINDOW">
-    <div id="window-current-menu" hidden="@(!IsCurrent)">
-        <MenuAction OnClick="@OnSaveClicked">
-            Save
-        </MenuAction>
-        <MenuAction OnClick="@OnSaveCloseClicked">
-            Save & Close
-        </MenuAction>
-        <Separator/>
-        <MenuAction OnClick="@OnFocusClicked">
-            Focus
-        </MenuAction>
-        <Separator/>
-        <MenuAction OnClick="@OnCloseClicked">
-            Close
-        </MenuAction>
-    </div>
-    <div id="window-other-menu" hidden="@(IsCurrent)">
-        <MenuAction OnClick="@OnCopyClicked">
-            Copy to New Session
-        </MenuAction>
-        <MenuAction OnClick="@OnMoveClicked">
-            Move to New Session
-        </MenuAction>
-        <Separator/>
-        <MenuAction OnClick="@OnOpenClicked">
-            Open
-        </MenuAction>
-        <MenuAction OnClick="@OnOpenIncognitoClicked">
-            Open Incognito
-        </MenuAction>
-        <MenuAction OnClick="@OnOpenTabsClicked">
-            Open Tabs
-        </MenuAction>
-        <Separator/>
-        <MenuAction OnClick="@OnRenameClicked">
-            Rename
-        </MenuAction>
-        <MenuAction OnClick="@OnMakeIncognitoClicked" hidden="@(!IsIncognito)">
-            Make Incognito
-        </MenuAction>
-        <MenuAction OnClick="@OnRemoveIncognitoClicked" hidden="@(IsIncognito)">
-            Remove Incognito
-        </MenuAction>
-        <Separator/>
-        <MenuAction OnClick="@OnDeleteClicked">
-            Delete
-        </MenuAction>
-    </div>
-</ContextMenu>
-
-@code
-{
-    #region Properties
-
-    public bool IsCurrent { get; set; } = true;
-
-    public bool IsIncognito { get; set; }
-
-    #endregion
-
-    #region Event Handlers
-    
-    private void OnModalSubmit(bool success, object? result)
-    {
-        if (!success)
-            return;
-        
-        switch (result)
+<MudMenu PositionAtCursor="true" Dense="true">
+    <ActivatorContent>
+        <button @ref="_activator" type="button" class="nostyle highlight @TitleClass" aria-haspopup="menu"
+                @onclick="args => ActivateAsync(context, args)"
+                @oncontextmenu="args => OpenAtPointerAsync(context, args)" @oncontextmenu:preventDefault
+                @ondblclick="args => OpenAtPointerAsync(context, args)"
+                @onkeydown="args => OnKeyDownAsync(context, args)">@Title</button>
+    </ActivatorContent>
+    <ChildContent>
+        @if (CanControl)
         {
-            case SaveModal.SaveSessionResult saveSessionResult:
-            {
-                SessionService.SaveSession(-1, saveSessionResult.Name);
-                InvokeAsync(StateHasChanged);
-                return;
-            }
+            <MudMenuItem OnClick="Save" Disabled="@Busy">Save</MudMenuItem>
+            <MudMenuItem OnClick="SaveAndClose" Disabled="@Busy">Save and close</MudMenuItem>
+            <MudDivider />
+            <MudMenuItem OnClick="Focus" Disabled="@Busy">Focus</MudMenuItem>
+            <MudMenuItem OnClick="Close" Disabled="@Busy">Close</MudMenuItem>
         }
-    }
+        @if (CanEdit)
+        {
+            <MudMenuItem OnClick="Remove">Remove folder</MudMenuItem>
+        }
+    </ChildContent>
+</MudMenu>
 
-    private async Task OnSaveClicked()
+@code {
+    [Parameter] public string? Title { get; set; }
+    [Parameter] public string? TitleClass { get; set; }
+    [Parameter] public bool CanControl { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback Save { get; set; }
+    [Parameter] public EventCallback SaveAndClose { get; set; }
+    [Parameter] public EventCallback Focus { get; set; }
+    [Parameter] public EventCallback Close { get; set; }
+    [Parameter] public EventCallback Remove { get; set; }
+
+    private ElementReference _activator;
+
+    private async Task OpenAtPointerAsync(MenuContext menu, MouseEventArgs args)
     {
-        await DialogService.ShowDialogAsync(DialogId.Save, OnModalSubmit);
+        await _activator.FocusAsync(preventScroll: true);
+        await menu.OpenAsync(args);
     }
 
-    private async Task OnSaveCloseClicked()
-    {
-        await DialogService.ShowDialogAsync(DialogId.Save, OnModalSubmit);
-    }
+    private static Task ActivateAsync(MenuContext menu, MouseEventArgs args) =>
+        args.Detail == 0 ? menu.OpenAsync() : Task.CompletedTask;
 
-    private void OnFocusClicked()
-    {
-        LayoutService.FocusWindow(-1);
-    }
-
-    private Task OnCloseClicked() => SessionService.CloseWindow(-1, -1);
-
-    private void OnCopyClicked()
-    {
-        
-    }
-
-    private void OnMoveClicked()
-    {
-        
-    }
-
-    private void OnOpenClicked()
-    {
-        
-    }
-
-    private void OnOpenIncognitoClicked()
-    {
-        
-    }
-
-    private void OnOpenTabsClicked()
-    {
-        
-    }
-
-    private void OnRenameClicked()
-    {
-        
-    }
-
-    private void OnMakeIncognitoClicked()
-    {
-        
-    }
-
-    private void OnRemoveIncognitoClicked()
-    {
-        
-    }
-
-    private void OnDeleteClicked()
-    {
-        
-    }
-
-    #endregion
+    private static Task OnKeyDownAsync(MenuContext menu, KeyboardEventArgs args) =>
+        args.Key switch
+        {
+            "Escape" => menu.CloseAsync(),
+            "ContextMenu" => menu.OpenAsync(),
+            "F10" when args.ShiftKey => menu.OpenAsync(),
+            _ => Task.CompletedTask
+        };
 }

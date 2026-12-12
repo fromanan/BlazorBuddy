@@ -1,0 +1,12 @@
+@Content
+
+@code {
+    [Parameter, EditorRequired]
+    public RenderFragment Content { get; set; } = null!;
+
+    public override Task SetParametersAsync(ParameterView parameters)
+    {
+        var content = parameters.GetValueOrDefault<RenderFragment>(nameof(Content));
+        return ReferenceEquals(Content, content) ? Task.CompletedTask : base.SetParametersAsync(parameters);
+    }
+}

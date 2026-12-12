@@ -3,34 +3,36 @@
 @inject ILayoutService LayoutService
 @inject IJSRuntime JS
 
-<ContextMenu Id="@ContextMenuId.OPTIONS">
-    <MenuAction OnClick="@OnRenameSession" Enabled="@(!IsPrevious)">
+<MudMenu Icon="@Icons.Material.Filled.MoreVert" AriaLabel="Collection options" Size="Size.Small" ActivatorContent="@Activator" PositionAtCursor="@(Activator is not null)">
+    <MudMenuItem OnClick="@OnRenameSession" Disabled="@IsPrevious">
         Rename
-    </MenuAction>
-    <MenuAction OnClick="@OnDuplicateSession" Enabled="@(!IsPrevious)">
+    </MudMenuItem>
+    <MudMenuItem OnClick="@OnDuplicateSession" Disabled="@IsPrevious">
         Duplicate
-    </MenuAction>
-    <MenuAction OnClick="@OnDeleteSession">
+    </MudMenuItem>
+    <MudMenuItem OnClick="@OnDeleteSession">
         Delete
-    </MenuAction>
-    <Separator/>
-    <MenuAction OnClick="@(() => LayoutService.ChangeSortOrder(SortOrder.Default))">Manual order</MenuAction>
-    <MenuAction OnClick="@OnSortByTitle" Enabled="@(!IsPrevious)">
+    </MudMenuItem>
+    <MudDivider />
+    <MudMenuItem OnClick="@(() => LayoutService.ChangeSortOrder(SortOrder.Default))">Manual order</MudMenuItem>
+    <MudMenuItem OnClick="@OnSortByTitle" Disabled="@IsPrevious">
         Sort by title
-    </MenuAction>
-    <MenuAction OnClick="@OnSortByUrl" Enabled="@(!IsPrevious)">
+    </MudMenuItem>
+    <MudMenuItem OnClick="@OnSortByUrl" Disabled="@IsPrevious">
         Sort by URL
-    </MenuAction>
-    <MenuAction OnClick="@OnUnifyWindows" Enabled="@(!IsPrevious)">
+    </MudMenuItem>
+    <MudMenuItem OnClick="@OnUnifyWindows" Disabled="@IsPrevious">
         Unify windows
-    </MenuAction>
-    <MenuAction OnClick="@OnOverwriteSession" Enabled="@(!IsPrevious)">
+    </MudMenuItem>
+    <MudMenuItem OnClick="@OnOverwriteSession" Disabled="@IsPrevious">
         Overwrite with current
-    </MenuAction>
-</ContextMenu>
+    </MudMenuItem>
+</MudMenu>
 
 @code
 {
+    [Parameter] public RenderFragment<MenuContext>? Activator { get; set; }
+
     #region Properties
 
     private bool IsPrevious => SessionService.SelectedSession.SessionType is SessionType.Previous;

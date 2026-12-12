@@ -41,6 +41,7 @@
                     cached.TryGetValue(tab.BrowserId!.Value, out var previous) && SameTab(previous, tab)
                         ? previous : tab).ToList();
                 window.BackupMetadata = incoming.BackupMetadata;
+                window.Title = incoming.Title;
                 window.IsCurrentWindow = incoming.IsCurrentWindow;
             }
             foreach (var (windowId, tab) in changes)
@@ -56,6 +57,7 @@
 
     private static bool SameTab(Tab first, Tab second) =>
         first.Url == second.Url && first.Title == second.Title && first.IsPinned == second.IsPinned &&
+        first.IsBookmarked == second.IsBookmarked &&
         first.BackupMetadata == second.BackupMetadata;
 
     public void Dispose()

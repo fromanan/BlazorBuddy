@@ -1,5 +1,16 @@
 ﻿@using Application.Data.Models
 <li class="tab" @onkeydown="OnReorderKey">
+    @if (Selection is { } selection && SelectionFolder is { } folder)
+    {
+        <MudIconButton role="checkbox" Size="Size.Small"
+                Icon="@(selection.LinkSelected(folder, Tab) ? Icons.Material.Filled.CheckBox : Icons.Material.Filled.CheckBoxOutlineBlank)"
+                aria-label="@($"Select {DisplayTitle}")" aria-checked="@(selection.LinkSelected(folder, Tab) ? "true" : "false")"
+                Disabled="@selection.SelectionBusy" OnClick="args => selection.SelectLink(folder, Tab, args)" />
+        @if (selection.LinkIsDuplicate(folder, Tab))
+        {
+            <span class="text-secondary">Duplicate</span>
+        }
+    }
     <MudIcon Class="tab-icon" Icon="@Icons.Material.Outlined.Description" Size="Size.Small" />
     @if (CanControl)
     {
@@ -13,6 +24,10 @@
     else
     {
         <span class="tab-title" title="@TabDescription">@DisplayTitle</span>
+    }
+    @if (Tab.IsBookmarked)
+    {
+        <span title="Bookmarked" role="img" aria-label="Bookmarked">★</span>
     }
     <div class="row-actions">
         @if (CanReorder)
@@ -37,6 +52,8 @@
 
 @code
 {
+    [CascadingParameter] public BulkSessionActions? Selection { get; set; }
+    [Parameter] public Window? SelectionFolder { get; set; }
     #region Parameters
 
     [Parameter]

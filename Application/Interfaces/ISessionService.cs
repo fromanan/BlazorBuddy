@@ -24,7 +24,7 @@ public interface ISessionService : IUpdateTrigger
 
     #region Methods
 
-    Task Initialize(IContextMenuService contextMenuService, IDatabaseService databaseService);
+    Task Initialize(IDatabaseService databaseService);
 
     void UpdateSelection(int id);
     void SelectFromLink(string? backupId);
@@ -49,7 +49,10 @@ public interface ISessionService : IUpdateTrigger
     Task RenameWindow(int sessionId, int windowId, string? newName);
 
     Task OrganizeSessionAsync(int sessionId, bool pinned, string? color);
-    Task RemoveDuplicateLinksAsync(int sessionId);
+    Task RemoveSelectedLinksAsync(int sessionId, IReadOnlySet<int> linkIds);
+    Task UnifySelectedLinksAsync(int sessionId, IReadOnlySet<int> linkIds);
+    Task<int> MoveSelectedLinksAsync(int sourceId, int destinationId, IReadOnlySet<int> linkIds);
+    Task<int> PasteLinksAsync(int sessionId, string contents);
     Task RenameSession(int sessionId, string? newName);
 
     Task DuplicateSession(int sessionId, string? newName);
@@ -72,7 +75,7 @@ public interface ISessionService : IUpdateTrigger
     
     RenderFragment RenderSessionGroup(SessionType type);
 
-    RenderFragment RenderSelectedSession();
+    RenderFragment? RenderSession(int id);
 
     #endregion
 }

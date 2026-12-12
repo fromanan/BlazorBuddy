@@ -1,6 +1,7 @@
 ﻿@inject ILayoutService LayoutService
 @inject Application.Interfaces.IDialogService DialogService
 @inject IFileService FileService
+@inject IJSRuntime JS
 
 <div class="workspace-actions">
     <MudMenu Icon="@Icons.Material.Filled.MoreVert" aria-label="Workspace actions" title="Workspace actions" Dense="true">
@@ -9,10 +10,10 @@
             <MudMenuItem OnClick="OpenCollectionExport">Choose collections</MudMenuItem>
             @foreach (var (format, label) in ExportFormats)
             {
-                <MudMenuItem OnClick="() => FileService.ExportAsync(format)">@label</MudMenuItem>
+                <MudMenuItem Disabled="@(_transferStatus is not null)" OnClick="() => ExportAsync(format)">@label</MudMenuItem>
             }
         </MudMenu>
-        <MudMenuItem OnClick="FileService.BackupAsync">Back up</MudMenuItem>
+        <MudMenuItem Disabled="@(_transferStatus is not null)" OnClick="BackUpAsync">Back up</MudMenuItem>
         <MudMenuItem OnClick="OpenRestoreAsync">Restore backup</MudMenuItem>
         <MudMenu Label="Density" Dense="true">
             <MudMenuItem OnClick="OnCompactLayoutClick">Compact</MudMenuItem>
@@ -20,9 +21,17 @@
         </MudMenu>
         @if (OperatingSystem.IsBrowser())
         {
-            <MudMenuItem Href="pair.html">History settings</MudMenuItem>
+            <MudMenuItem Href="pair.html">Browser and history settings</MudMenuItem>
         }
     </MudMenu>
+    @if (_transferStatus is not null)
+    {
+        <span role="status">@_transferStatus</span>
+    }
+    @if (_transferError is not null)
+    {
+        <span role="alert">@_transferError</span>
+    }
 </div>
 
 <CollectionExportDialog @bind-Visible="_exportOpen" Formats="@ExportFormats" />
@@ -40,9 +49,34 @@
     private async Task OpenImportAsync() => await DialogService.ShowDialogAsync(DialogId.Import);
 
     private bool _exportOpen;
+    private string? _transferStatus;
+    private string? _transferError;
     private void OpenCollectionExport() => _exportOpen = true;
 
     private async Task OpenRestoreAsync() => await DialogService.ShowDialogAsync(DialogId.Restore);
+
+    private Task BackUpAsync() => RunTransferAsync(FileService.BackupAsync, "Preparing backup…");
+
+    private Task ExportAsync(string format) => RunTransferAsync(() => FileService.ExportAsync(format), "Exporting library…");
+
+    private async Task RunTransferAsync(Func<Task> transfer, string status)
+    {
+        if (_transferStatus is not null) return;
+        _transferStatus = status;
+        _transferError = null;
+        StateHasChanged();
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/selection-transfer.js");
+            await module.InvokeVoidAsync("afterPaint");
+            await transfer();
+        }
+        catch (Exception exception) when (exception is JSException or Application.Data.Exceptions.DatabaseException)
+        {
+            _transferError = "The library transfer could not be completed.";
+        }
+        finally { _transferStatus = null; }
+    }
 
     #region Event Handlers
 

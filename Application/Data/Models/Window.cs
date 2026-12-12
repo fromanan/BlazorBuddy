@@ -58,7 +58,7 @@ public class Window : IEntity<Window>
     {
         BackupMetadata = other.BackupMetadata;
         Id = -1; //< Do not copy the id, this will cause database conflicts
-        Title = other.Title is "Current Window" ? "Window" : other.Title;
+        Title = other.Title;
         IsIncognito = other.IsIncognito;
         Tabs = other.Tabs.Copy().ToList();
     }

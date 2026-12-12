@@ -1,0 +1,340 @@
+@inject ISessionService Sessions
+@inject IBrowserService Browser
+@inject IJSRuntime JS
+@inject IDatabaseService Database
+@inject ILayoutService Layout
+
+@if (_rows.Count > 0 || CanEdit)
+{
+<section aria-label="Selection actions">
+    <MudButton Size="Size.Small" OnClick="TogglePicker">@(_show ? "Hide selection" : "Select tabs and links")</MudButton>
+    <MudButton Size="Size.Small" OnClick="ReviewDuplicates">Find duplicates</MudButton>
+    @if (_show)
+    {
+        <p role="status">@(_busy ? "Working on selected items…" : _status)</p>
+        <div role="group" aria-label="Bulk actions">
+            <MudButton Size="Size.Small" Disabled="@_busy" OnClick="SelectAll">Select all</MudButton>
+            <MudButton Size="Size.Small" Disabled="@_busy" OnClick="ClearSelection">Clear selection</MudButton>
+            <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="SaveAsync">Save selection</MudButton>
+            @if (Browser.IsConfigured)
+            {
+                <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="OpenAsync">Open selection</MudButton>
+            }
+            <MudSelect T="string" Label="Copy format" @bind-Value="_copyFormat" ToStringFunc="CopyFormatLabel"
+                       Dense="true" Margin="Margin.Dense" Disabled="@_busy">
+                @foreach (var (format, label) in CopyFormats)
+                {
+                    <MudSelectItem T="string" Value="@format">@label</MudSelectItem>
+                }
+            </MudSelect>
+            <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="CopyAsync">Copy selection</MudButton>
+            @if (CanEdit)
+            {
+                <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="UnifyAsync">Unify selected links</MudButton>
+                <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="RemoveAsync">Remove selected links</MudButton>
+                <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="ChooseDestinationAsync">Move to collection</MudButton>
+                <MudButton Size="Size.Small" Disabled="@_busy" OnClick="() => _showPaste = !_showPaste">Paste links</MudButton>
+            }
+            @if (IsCurrent && Browser.SupportsLiveControls)
+            {
+                <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="CloseAsync">Close selected tabs</MudButton>
+                <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="SaveAndCloseAsync">Save and close selected tabs</MudButton>
+            }
+        </div>
+        @if (_showPaste)
+        {
+            <label>
+                Links to paste
+                <textarea @ref="_pasteField" rows="4" disabled="@_busy"></textarea>
+            </label>
+            <MudButton Size="Size.Small" Disabled="@_busy" OnClick="PasteAsync">Add pasted links</MudButton>
+        }
+        @if (_destinations is not null)
+        {
+            @if (_destinations.Count == 0)
+            {
+                <p>No other saved collections.</p>
+            }
+            else
+            {
+                <label>
+                    Destination collection
+                    <select @bind="_destination">
+                        @foreach (var destination in _destinations)
+                        {
+                            <option value="@destination.Id">@(destination.Title ?? Session.DEFAULT_NAME)</option>
+                        }
+                    </select>
+                </label>
+                <MudButton Size="Size.Small" Disabled="@ActionsDisabled" OnClick="MoveAsync">Move selected links</MudButton>
+            }
+        }
+    }
+</section>
+}
+
+<CascadingValue Value="this">
+    @ChildContent
+</CascadingValue>
+
+@code {
+    [Parameter] public int SessionId { get; set; }
+    [Parameter, EditorRequired] public List<Window> Windows { get; set; } = new();
+    [Parameter] public bool IsCurrent { get; set; }
+    [Parameter] public bool CanEdit { get; set; }
+    [Parameter] public string RestoreDestination { get; set; } = "original";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly record struct LinkKey(int WindowId, int LinkId);
+    private sealed record LinkRow(LinkKey Key, int FolderIndex, Window Folder, Tab Link);
+    private List<LinkRow> _rows = new();
+    private readonly HashSet<LinkKey> _selected = new();
+    private readonly HashSet<LinkKey> _duplicates = new();
+    private LinkKey? _anchor;
+    private bool _show;
+    private bool _busy;
+    private string? _message;
+    private static readonly (string Format, string Label)[] CopyFormats =
+    [
+        ("urls", "URLs"), ("titles", "Titles and URLs"), ("markdown", "Markdown"),
+        ("csv", "CSV"), ("html", "HTML")
+    ];
+
+    private static string CopyFormatLabel(string? format) =>
+        Array.Find(CopyFormats, item => item.Format == format).Label ?? string.Empty;
+
+    private string _copyFormat = "urls";
+    private List<Session>? _destinations;
+    private int _destination;
+    private bool _showPaste;
+    private ElementReference _pasteField;
+    private bool ActionsDisabled => _busy || _selected.Count == 0;
+    private string _status => _message ?? $"{_selected.Count} selected";
+
+    protected override void OnParametersSet()
+    {
+        _rows = Windows.SelectMany((folder, index) => OrderedLinks(folder).Select(link =>
+            new LinkRow(new(folder.BrowserId ?? folder.Id, link.BrowserId ?? link.Id), index, folder, link))).ToList();
+        var present = _rows.Select(row => row.Key).ToHashSet();
+        _selected.IntersectWith(present);
+        _duplicates.IntersectWith(present);
+    }
+
+    private IEnumerable<Tab> OrderedLinks(Window folder) => Layout.ActiveSortOrder switch
+    {
+        SortOrder.Title => folder.Tabs.OrderBy(link => link.Title, StringComparer.OrdinalIgnoreCase),
+        SortOrder.Url => folder.Tabs.OrderBy(link => link.Url, StringComparer.OrdinalIgnoreCase),
+        _ => folder.Tabs
+    };
+
+    private IEnumerable<LinkRow> FolderRows(Window folder) =>
+        _rows.Where(row => row.Key.WindowId == (folder.BrowserId ?? folder.Id));
+
+    public bool SelectionBusy => _busy;
+    public bool FolderSelected(Window folder) => FolderRows(folder).Any() && FolderRows(folder).All(IsSelected);
+    public bool LinkSelected(Window folder, Tab link) =>
+        _selected.Contains(new(folder.BrowserId ?? folder.Id, link.BrowserId ?? link.Id));
+    public bool LinkIsDuplicate(Window folder, Tab link) =>
+        _duplicates.Contains(new(folder.BrowserId ?? folder.Id, link.BrowserId ?? link.Id));
+
+    public void SelectFolder(Window folder)
+    {
+        if (_busy) return;
+        _show = true;
+        ToggleFolder(FolderRows(folder).ToList());
+        StateHasChanged();
+    }
+
+    public void SelectLink(Window folder, Tab link, MouseEventArgs mouse)
+    {
+        if (_busy) return;
+        var key = new LinkKey(folder.BrowserId ?? folder.Id, link.BrowserId ?? link.Id);
+        var row = _rows.Find(entry => entry.Key == key);
+        if (row is null) return;
+        _show = true;
+        ToggleLink(row, mouse.ShiftKey);
+        StateHasChanged();
+    }
+
+    private bool IsSelected(LinkRow row) => _selected.Contains(row.Key);
+    private void TogglePicker() => _show = !_show;
+
+    private void SelectAll()
+    {
+        _selected.UnionWith(_rows.Select(row => row.Key));
+        _message = null;
+    }
+
+    private void ClearSelection()
+    {
+        _selected.Clear();
+        _anchor = null;
+        _message = null;
+    }
+
+    private void ToggleFolder(List<LinkRow> rows)
+    {
+        var keys = rows.Select(row => row.Key);
+        if (rows.All(IsSelected)) _selected.ExceptWith(keys);
+        else _selected.UnionWith(keys);
+        _anchor = null;
+        _message = null;
+    }
+
+    private void ToggleLink(LinkRow row, bool extend)
+    {
+        var start = extend && _anchor is { } anchor ? _rows.FindIndex(item => item.Key == anchor) : -1;
+        if (start >= 0)
+        {
+            var end = _rows.IndexOf(row);
+            _selected.UnionWith(_rows.Skip(Math.Min(start, end)).Take(Math.Abs(end - start) + 1).Select(item => item.Key));
+        }
+        else
+        {
+            if (!_selected.Add(row.Key)) _selected.Remove(row.Key);
+            _anchor = row.Key;
+        }
+        _message = null;
+    }
+
+    private void ReviewDuplicates()
+    {
+        ClearSelection();
+        _duplicates.Clear();
+        var groups = _rows.Where(row => !string.IsNullOrEmpty(row.Link.Url))
+            .GroupBy(row => (row.Folder.IsIncognito, row.Link.Url))
+            .Where(group => group.Count() > 1).ToList();
+        foreach (var group in groups)
+        {
+            _duplicates.UnionWith(group.Select(row => row.Key));
+            _selected.UnionWith(group.Skip(1).Select(row => row.Key));
+        }
+        _show = true;
+        _message = groups.Count == 0 ? "No duplicates found." :
+            $"{groups.Count} duplicate groups. {_selected.Count} extra copies selected for review.";
+    }
+
+    private List<LinkRow> SelectedRows() => _rows.Where(IsSelected).ToList();
+
+    private Session Selection(IEnumerable<LinkRow> rows) => new()
+    {
+        Title = Sessions.SelectedSession.Title,
+        Windows = rows.GroupBy(row => row.FolderIndex).Select(group =>
+        {
+            var window = group.First().Folder.Copy();
+            window.Tabs = group.Select(row => row.Link.Copy()).ToList();
+            return window;
+        }).ToList()
+    };
+
+    private Task SaveAsync() => RunAsync(async rows =>
+    {
+        await Sessions.SaveSession(Selection(rows), $"{Sessions.SelectedSession.Title ?? "Tabs"} (selection)");
+        _message = $"Saved {rows.Count} links.";
+    });
+
+    private Task OpenAsync() => RunAsync(async rows =>
+    {
+        var count = await Browser.RestoreAsync(Selection(rows), RestoreDestination);
+        _message = $"Opened {count} links.";
+    });
+
+    private Task CopyAsync() => RunAsync(async rows =>
+    {
+        var contents = CollectionFormats.Export(_copyFormat, new() { Selection(rows) }).Contents;
+        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./js/selection-transfer.js");
+        await module.InvokeVoidAsync("copyText", contents);
+        _message = $"Copied {rows.Count} links.";
+    });
+
+    private Task UnifyAsync() => RunAsync(async rows =>
+    {
+        await Sessions.UnifySelectedLinksAsync(SessionId, rows.Select(row => row.Link.Id).ToHashSet());
+        ClearSelection();
+        _message = "Selected links unified.";
+    });
+
+    private Task RemoveAsync() => RunAsync(async rows =>
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Remove {rows.Count} selected links?")) return;
+        await Sessions.RemoveSelectedLinksAsync(SessionId, rows.Select(row => row.Link.Id).ToHashSet());
+        ClearSelection();
+        _message = $"Removed {rows.Count} selected links.";
+    });
+
+    private Task ChooseDestinationAsync() => RunAsync(async _ =>
+    {
+        _destinations = (await Database.GetSessionsAsync())
+            .Where(session => session.Id != SessionId && session.SessionType is SessionType.Saved or SessionType.Updated)
+            .OrderBy(session => session.Title, StringComparer.OrdinalIgnoreCase).ToList();
+        _destination = _destinations.FirstOrDefault()?.Id ?? 0;
+    });
+
+    private Task MoveAsync() => RunAsync(async rows =>
+    {
+        var count = await Sessions.MoveSelectedLinksAsync(SessionId, _destination, rows.Select(row => row.Link.Id).ToHashSet());
+        _destinations = null;
+        ClearSelection();
+        _message = $"Moved {count} selected links.";
+    });
+
+    private async Task PasteAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await using var source = await JS.InvokeAsync<IJSStreamReference>("blazorBuddyReadText", _pasteField);
+            await using var stream = await source.OpenReadStreamAsync(25 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            var count = await Sessions.PasteLinksAsync(SessionId, await reader.ReadToEndAsync());
+            _message = count == 0 ? "No links found." : $"Added {count} pasted links.";
+            if (count > 0)
+            {
+                _showPaste = false;
+            }
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            _message = "Pasted text must be 25 MiB or smaller.";
+        }
+        catch (Exception exception) when (exception is JSException or FormatException or System.Text.Json.JsonException or Application.Data.Exceptions.DatabaseException)
+        {
+            _message = exception.Message.Split('\n')[0];
+        }
+        finally { _busy = false; }
+    }
+
+    private Task CloseAsync() => CloseSelectionAsync(false);
+    private Task SaveAndCloseAsync() => CloseSelectionAsync(true);
+
+    private Task CloseSelectionAsync(bool save) => RunAsync(async rows =>
+    {
+        if (await Browser.ShouldConfirmAsync("confirmClose") &&
+            !await JS.InvokeAsync<bool>("confirm", $"Close {rows.Count} selected tabs?")) return;
+        if (save)
+            await Sessions.SaveSession(Selection(rows), "Browser tabs (selection)");
+        var closed = 0;
+        foreach (var group in rows.GroupBy(row => row.FolderIndex))
+        {
+            await Browser.ControlAsync("close", group.First().Folder, group.Select(row => row.Link).ToList());
+            closed += group.Count();
+            _message = $"Closed {closed} of {rows.Count} selected tabs.";
+        }
+        ClearSelection();
+        _message = $"Closed {closed} selected tabs.";
+    });
+
+    private async Task RunAsync(Func<List<LinkRow>, Task> action)
+    {
+        if (ActionsDisabled) return;
+        _busy = true;
+        _message = null;
+        try { await action(SelectedRows()); }
+        catch (Exception exception) when (exception is JSException or InvalidOperationException or Application.Data.Exceptions.DatabaseException)
+        {
+            _message = string.Join(" ", new[] { _message, exception.Message.Split('\n')[0] }.Where(message => message is not null));
+        }
+        finally { _busy = false; }
+    }
+}
